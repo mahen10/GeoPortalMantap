@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\KategoriBeritaController;
 use App\Http\Controllers\Admin\JdihController;
 use App\Http\Controllers\DataController;
 use App\Http\Controllers\MetadataController;
+use App\Http\Controllers\OgcController;
+use App\Http\Controllers\KatalogController;
 use App\Http\Controllers\MonitoringController;
 
 // =====================================
@@ -89,6 +91,16 @@ Route::middleware(['auth', 'backend'])
         Route::middleware('permission:metadata.view')->group(function () {
             Route::resource('metadata', MetadataController::class);
         });
+
+        Route::middleware('permission:ogc.view')->group(function () {
+            Route::resource('ogc', OgcController::class);
+        });
+
+        Route::middleware('permission:metadata.view')->group(function () {
+            Route::resource('katalog', KatalogController::class);
+        });
+
+
 
         // Workflow: Verifikasi
         Route::middleware('permission:data.verify')->group(function () {

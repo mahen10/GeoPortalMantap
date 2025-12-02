@@ -10,9 +10,6 @@ use Illuminate\Support\Facades\Hash;
 
 class RBACFinalSeeder extends Seeder
 {
-    /**
-     * Helper untuk membuat permissions CRUD standar
-     */
     private function crud(string $module): array
     {
         return [
@@ -25,37 +22,34 @@ class RBACFinalSeeder extends Seeder
 
     public function run(): void
     {
-        // Reset cache spatie
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
         // ======================================================
-        // 1. PERMISSIONS MASTER (RAPIH & OTOMATIS)
+        // PERMISSION GROUPS FINAL
         // ======================================================
-
         $permissionGroups = [
 
-            // Backend global
-            'backend' => [
-                'access_backend'
-            ],
+            'backend' => [ 'access_backend' ],
 
-            // RBAC manager
             'rbac' => array_merge(
                 $this->crud('user'),
                 $this->crud('role'),
                 $this->crud('permission')
             ),
 
-            // Publikasi
-            'kategori_berita' => $this->crud('kategori_berita'),
-            'berita'          => $this->crud('berita'),
-            'jdih'            => $this->crud('jdih'),
+            'publikasi' => array_merge(
+                $this->crud('kategori_berita'),
+                $this->crud('berita'),
+                $this->crud('jdih')
+            ),
 
-            // Data Spasial CRUD
-            'data_crud' => $this->crud('data'),
-            'metadata_crud' => $this->crud('metadata'),
+            'data' => array_merge(
+                $this->crud('data'),
+                $this->crud('metadata'),
+                $this->crud('ogc'),
+                $this->crud('katalog')
+            ),
 
-            // Workflow (non-CRUD)
             'workflow' => [
                 'data.verify','metadata.verify',
                 'data.validate','metadata.validate',
@@ -63,39 +57,33 @@ class RBACFinalSeeder extends Seeder
             ],
         ];
 
-        // Flatten permission array
         $allPermissions = collect($permissionGroups)->flatten()->unique()->values();
-
-        // Create permissions
         foreach ($allPermissions as $p) {
             Permission::firstOrCreate([
-                'name'       => $p,
+                'name' => $p,
                 'guard_name' => 'web'
             ]);
         }
 
         // ======================================================
-        // 2. ROLE DEFINITIONS (RAPIH & MUDAH DIATUR)
+        // ROLE DEFINITIONS FINAL
         // ======================================================
-
         $roles = [
-
-            // FULL SYSTEM ACCESS
             'admin' => 'ALL',
 
-            // Publisher / Website
             'editor' => array_merge(
                 ['access_backend'],
-                $permissionGroups['kategori_berita'],
-                $permissionGroups['berita'],
-                $permissionGroups['jdih']
+                $this->crud('kategori_berita'),
+                $this->crud('berita'),
+                $this->crud('jdih')
             ),
 
-            // GEO DATA
             'produsen-data' => array_merge(
                 ['access_backend'],
-                $permissionGroups['data_crud'],
-                $permissionGroups['metadata_crud']
+                $this->crud('data'),
+                $this->crud('metadata'),
+                $this->crud('ogc'),
+                $this->crud('katalog')
             ),
 
             'walidata-pendukung' => [
@@ -120,14 +108,11 @@ class RBACFinalSeeder extends Seeder
                 'data.monitor','metadata.monitor'
             ],
 
-            // Enterprise standard
             'operator' => [
                 'access_backend',
                 'data.view','data.edit',
                 'metadata.view','metadata.edit',
-                'kategori_berita.view',
-                'berita.view',
-                'jdih.view'
+                'kategori_berita.view','berita.view','jdih.view'
             ],
 
             'viewer' => [
@@ -137,22 +122,15 @@ class RBACFinalSeeder extends Seeder
             ],
         ];
 
-        // Assign role-permissions
         foreach ($roles as $roleName => $permList) {
             $role = Role::firstOrCreate(['name' => $roleName]);
-
-            if ($permList === 'ALL') {
-                $role->syncPermissions(Permission::all());
-            } else {
-                $role->syncPermissions($permList);
-            }
+            ($permList === 'ALL')
+                ? $role->syncPermissions(Permission::all())
+                : $role->syncPermissions($permList);
         }
 
-        // ======================================================
-        // 3. DEFAULT USER (PRODUKSI)
-        // ======================================================
-
-        $defaultUsers = [
+        // DEFAULT USERS
+        $users = [
             'admin@app.com'     => ['Admin', 'admin'],
             'editor@app.com'    => ['Editor', 'editor'],
             'produsen@app.com'  => ['Produsen Data', 'produsen-data'],
@@ -164,7 +142,7 @@ class RBACFinalSeeder extends Seeder
             'viewer@app.com'    => ['Viewer', 'viewer'],
         ];
 
-        foreach ($defaultUsers as $email => [$name, $role]) {
+        foreach ($users as $email => [$name, $role]) {
             User::firstOrCreate(['email' => $email], [
                 'name' => $name,
                 'password' => Hash::make('password'),

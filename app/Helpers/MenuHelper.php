@@ -19,7 +19,7 @@ class MenuHelper
             ],
 
             // ==================================
-            // DATA MASTER (Admin Only)
+            // DATA MASTER (RBAC)
             // ==================================
             [
                 'title' => 'Data Master',
@@ -45,16 +45,11 @@ class MenuHelper
                         'route' => 'backend.permissions.index',
                         'show'  => $u->can('permission.view'),
                     ],
-                    
                 ]
             ],
 
             // ==================================
-            // DATA PUBLIKASI (Admin Only)
-            // ==================================
-
-            // ==================================
-            // DATA KATEGORI BERITA 
+            // PUBLIKASI
             // ==================================
             [
                 'title' => 'Publikasi',
@@ -62,7 +57,7 @@ class MenuHelper
                 'show'  => (
                     $u->can('kategori_berita.view') ||
                     $u->can('berita.view') ||
-                    $u->can('jdih.view') 
+                    $u->can('jdih.view')
                 ),
                 'children' => [
                     [
@@ -83,9 +78,8 @@ class MenuHelper
                 ]
             ],
 
-
             // ==================================
-            // DATA SPASIAL
+            // GEO DATA MODULE – (NASIONAL)
             // ==================================
             [
                 'title' => 'Data Spasial',
@@ -103,8 +97,24 @@ class MenuHelper
                 'children' => []
             ],
 
+            [
+                'title' => 'Layanan OGC',
+                'icon'  => 'mdi mdi-layers',
+                'route' => 'backend.ogc.index',
+                'show'  => $u->can('ogc.view'),
+                'children' => []
+            ],
+
+            [
+                'title' => 'Katalog Data (KUGI)',
+                'icon'  => 'mdi mdi-book-open',
+                'route' => 'backend.katalog.index',
+                'show'  => $u->can('katalog.view'),
+                'children' => []
+            ],
+
             // ==================================
-            // VERIFIKASI
+            // WORKFLOW
             // ==================================
             [
                 'title' => 'Verifikasi Data',
@@ -114,9 +124,6 @@ class MenuHelper
                 'children' => []
             ],
 
-            // ==================================
-            // VALIDASI
-            // ==================================
             [
                 'title' => 'Validasi Data',
                 'icon'  => 'mdi mdi-clipboard-check',
@@ -125,10 +132,7 @@ class MenuHelper
                 'children' => []
             ],
 
-
-            // ==================================
-            // MONITORING
-            // ==================================
+            // MONITOR
             [
                 'title' => 'Monitoring',
                 'icon'  => 'mdi mdi-chart-line',
