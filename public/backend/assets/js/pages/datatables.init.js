@@ -1,1 +1,26 @@
-$(document).ready(function(){$("#datatable").DataTable(),$("#datatable-buttons").DataTable({lengthChange:!1,buttons:["copy","excel","pdf","colvis"]}).buttons().container().appendTo("#datatable-buttons_wrapper .col-md-6:eq(0)"),$("#datatable_length select").addClass("form-select form-select-sm")});
+$(document).ready(function () {
+
+    // Inisialisasi datatable utama (jika ada)
+    if ($('#datatable').length) {
+        $("#datatable").DataTable();
+    }
+
+    // Inisialisasi datatable dengan buttons (jika ada)
+    if ($('#datatable-buttons').length) {
+
+        let dt = $("#datatable-buttons").DataTable({
+            lengthChange: false,
+            buttons: ["copy", "excel", "pdf", "colvis"],
+            responsive: true
+        });
+
+        // Cek apakah plugin Buttons ter-load
+        if (typeof dt.buttons === "function") {
+            dt.buttons().container()
+                .appendTo('#datatable-buttons_wrapper .col-md-6:eq(0)');
+        } else {
+            console.warn("⚠ DataTables Buttons plugin NOT LOADED");
+        }
+    }
+});
+

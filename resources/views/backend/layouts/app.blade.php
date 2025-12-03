@@ -27,6 +27,39 @@
         <link href="{{ asset('backend/assets/libs/datatables.net-responsive-bs4/css/responsive.bootstrap4.min.css') }}" rel="stylesheet"
             type="text/css" />
       
+      <link rel="stylesheet" href="https://unpkg.com/leaflet@latest/dist/leaflet.css" />
+    
+            <style>
+        /* Ukuran toast proporsional */
+        .swal2-container.swal2-top-end .swal2-toast {
+            padding: 8px 12px !important;
+            min-height: 45px !important;
+            border-radius: 6px;
+        }
+
+        /* Ukuran teks pas */
+        .swal2-container.swal2-top-end .swal2-toast .swal2-title {
+            font-size: 14px !important;
+            margin-left: 8px !important;
+        }
+
+        /* Icon proporsional (tidak besar/kecil) */
+        .swal2-container.swal2-top-end .swal2-toast .swal2-icon {
+            width: 28px !important;
+            height: 28px !important;
+            margin-right: 8px !important;
+        }
+
+        .swal2-container.swal2-top-end .swal2-toast .swal2-icon .swal2-icon-content {
+            font-size: 18px !important;
+        }
+
+        /* Progress bar lebih tipis agar elegan */
+        .swal2-container.swal2-top-end .swal2-toast .swal2-timer-progress-bar {
+            height: 3px !important;
+        }
+        </style>
+
     </head>
 
     <body data-topbar="colored">
@@ -68,7 +101,7 @@
         <!-- Right bar overlay-->
         <div class="rightbar-overlay"></div>
 
-        <!-- JAVASCRIPT -->
+<script src="https://unpkg.com/leaflet@latest/dist/leaflet.js"></script>        <!-- JAVASCRIPT -->
         <script src="{{ asset('backend/assets/libs/jquery/jquery.min.js') }}"></script>
 
         <script>
@@ -106,47 +139,11 @@
         <script src="{{ asset('backend/assets/libs/datatables.net-responsive/js/dataTables.responsive.min.js') }}"></script>
         <script src="{{ asset('backend/assets/libs/datatables.net-responsive-bs4/js/responsive.bootstrap4.min.js') }}"></script>
 
-        
-        <script src="{{ asset('backend/assets/js/pages/datatables.init.js') }}"></script>
-
-<!-- Datatable init js 
-        <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-        <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-
--->
+   
         <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-         
-        <style>
-        /* Ukuran toast proporsional */
-        .swal2-container.swal2-top-end .swal2-toast {
-            padding: 8px 12px !important;
-            min-height: 45px !important;
-            border-radius: 6px;
-        }
 
-        /* Ukuran teks pas */
-        .swal2-container.swal2-top-end .swal2-toast .swal2-title {
-            font-size: 14px !important;
-            margin-left: 8px !important;
-        }
 
-        /* Icon proporsional (tidak besar/kecil) */
-        .swal2-container.swal2-top-end .swal2-toast .swal2-icon {
-            width: 28px !important;
-            height: 28px !important;
-            margin-right: 8px !important;
-        }
-
-        .swal2-container.swal2-top-end .swal2-toast .swal2-icon .swal2-icon-content {
-            font-size: 18px !important;
-        }
-
-        /* Progress bar lebih tipis agar elegan */
-        .swal2-container.swal2-top-end .swal2-toast .swal2-timer-progress-bar {
-            height: 3px !important;
-        }
-        </style>
-
+        <script src="{{ asset('backend/assets/js/pages/datatables.init.js') }}"></script>
 
 
 @stack('scripts')

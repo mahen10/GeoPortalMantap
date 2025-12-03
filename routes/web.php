@@ -84,19 +84,70 @@ Route::middleware(['auth', 'backend'])
         // ============================
         // Data CRUD (produsen/walidata/operator/viewer)
         // ============================
-        Route::middleware('permission:data.view')->group(function () {
-            Route::resource('data', DataController::class);
+        // ============================
+        // DATA SPASIAL
+        // ============================
+      
+                // INDEX
+        Route::get('data', [DataController::class, 'index'])->name('data.index');
+
+          // DATATABLE
+        Route::get('data/datatable',[DataController::class,'datatable'])->name('data.datatable');
+
+        // PREVIEW
+        Route::get('data/{id}/preview',[DataController::class,'preview'])->name('data.preview');
+        Route::get('data/{id}/ajax-preview',[DataController::class,'ajaxPreview'])->name('data.ajaxPreview');
+
+        // STORE
+        Route::post('data/store',[DataController::class,'store'])->name('data.store');
+
+        // UPLOAD PREVIEW
+        Route::post('data/ajax-upload-preview',[DataController::class,'ajaxUploadPreview'])
+            ->name('data.ajaxUploadPreview');
+
+        // UPDATE
+        Route::post('data/update/{id}',[DataController::class,'update'])->name('data.update');
+
+        // DELETE
+        Route::delete('data/delete/{id}',[DataController::class,'destroy'])->name('data.destroy');
+     
+
+           // ============================
+        // METADATA MODULE (Produsen, Walidata, Admin)
+        // ============================
+          Route::middleware('permission:metadata.view')->group(function () {
+
+            // Datatable AJAX
+            Route::get('metadata/datatable', [MetadataController::class, 'datatable'])
+                ->name('metadata.datatable');
+
+            // History log
+            Route::get('metadata/{metadata}/history', [MetadataController::class, 'history'])
+                ->name('metadata.history');
+
+            // Workflow actions
+            Route::post('metadata/{metadata}/verify', [MetadataController::class, 'verify'])
+                ->name('metadata.verify')
+                ->middleware('permission:metadata.verify');
+
+            Route::post('metadata/{metadata}/approve', [MetadataController::class, 'approve'])
+                ->name('metadata.approve')
+                ->middleware('permission:metadata.approve');
+
+            Route::post('metadata/{metadata}/publish', [MetadataController::class, 'publish'])
+                ->name('metadata.publish')
+                ->middleware('permission:metadata.publish');
+
+            // Resource CRUD
+            Route::resource('metadata', MetadataController::class)->except(['create','edit']);
         });
 
-        Route::middleware('permission:metadata.view')->group(function () {
-            Route::resource('metadata', MetadataController::class);
-        });
 
         Route::middleware('permission:ogc.view')->group(function () {
             Route::resource('ogc', OgcController::class);
         });
 
-        Route::middleware('permission:metadata.view')->group(function () {
+        Route::middleware('permission:katalog.view')->group(function () {
             Route::resource('katalog', KatalogController::class);
         });
 
