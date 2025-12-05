@@ -3,6 +3,8 @@
 @section('title','Data Spasial')
 
 @section('content')
+
+
 <div class="row mb-2">
     <div class="col-12 d-flex justify-content-between align-items-center">
         <h4 class="mb-0">Manajemen Data Spasial</h4>

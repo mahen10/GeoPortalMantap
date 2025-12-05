@@ -2,6 +2,10 @@
 
 return [
 
+
+
+    
+
     /*
     |--------------------------------------------------------------------------
     | Default Filesystem Disk
@@ -59,6 +63,15 @@ return [
             'throw' => false,
             'report' => false,
         ],
+        // --- TAMBAHKAN KONFIGURASI DISK BARU DI BAWAH INI ---
+        'geodata' => [
+            'driver' => 'local',
+            // Menunjuk ke folder storage/app/geodata
+            'root' => storage_path('app/geodata'), 
+            // File ini biasanya bersifat private/tidak langsung diakses publik
+            'visibility' => 'private', 
+        ],
+        // --- AKHIR KONFIGURASI DISK BARU ---
 
     ],
 

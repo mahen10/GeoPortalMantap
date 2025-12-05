@@ -8,41 +8,114 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('data_spasial', function (Blueprint $table) {
+        /*
+        |--------------------------------------------------------------------------
+        | TABLE: data_spasials
+        |--------------------------------------------------------------------------
+        */
+        Schema::create('data_spasials', function (Blueprint $table) {
             $table->id();
+
+            // Identitas dasar
             $table->uuid('uuid')->unique();
             $table->string('title');
             $table->text('description')->nullable();
-            $table->foreignId('producer_id')->constrained('users')->cascadeOnDelete();
-            $table->string('file_path')->nullable();
+
+            // Relasi ke user (pengunggah / produsen)
+            $table->foreignId('producer_id')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+
+            // Jenis data spasial
+            $table->enum('type', [
+                'vector','raster','tile','service','stac','lidar','satellite','other'
+            ])->default('vector');
+
+            $table->string('spatial_format')->nullable();
+
+            // File / storage info
+            $table->string('storage_path')->nullable();
+            $table->unsignedBigInteger('file_size')->nullable();
+
+            // Informasi geospasial
             $table->string('geom_type')->nullable();
-            $table->string('epsg')->nullable();
+            $table->string('srs')->nullable();
+            $table->json('bbox')->nullable();
+
+            // Status workflow
+            $table->boolean('is_published')->default(false);
             $table->tinyInteger('status_verifikasi')->default(0);
             $table->tinyInteger('status_validasi')->default(0);
             $table->tinyInteger('status_publish')->default(0);
-            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
+
+            // Relasi sumber / turunan
+            $table->uuid('source_uuid')->nullable()->index();
+
+            // Temporal extent (time range)
+            $table->json('temporal_extent')->nullable();
+
+            // Integrasi ke GeoServer
+            $table->string('workspace')->nullable();
+            $table->string('datastore')->nullable();
+            $table->string('layer_name')->nullable();
+
+            // Created & Updated by
+            $table->foreignId('created_by')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+
+            $table->foreignId('updated_by')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+
+            // Metadata publikasi
             $table->timestamp('published_at')->nullable();
+
+            // Default timestamp + soft delete
             $table->timestamps();
             $table->softDeletes();
 
-            $table->index('uuid');
-            $table->index('status_verifikasi');
-            $table->index('status_publish');
+            // Index tambahan
+            $table->index(['type', 'spatial_format']);
         });
 
+        /*
+        |--------------------------------------------------------------------------
+        | TABLE: data_spasial_history
+        |--------------------------------------------------------------------------
+        */
         Schema::create('data_spasial_history', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('data_spasial_id')->constrained('data_spasial')->cascadeOnDelete();
+
+            // Relasi ke tabel utama (data_spasials)
+            $table->foreignId('data_spasial_id')
+                ->constrained('data_spasials')
+                ->cascadeOnDelete();
+
+            // Aksi & user yang melakukan
             $table->string('action');
-            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('user_id')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+
+            // Riwayat perubahan status
             $table->tinyInteger('previous_status_verifikasi')->nullable();
             $table->tinyInteger('new_status_verifikasi')->nullable();
+
             $table->tinyInteger('previous_status_validasi')->nullable();
             $table->tinyInteger('new_status_validasi')->nullable();
+
             $table->tinyInteger('previous_status_publish')->nullable();
             $table->tinyInteger('new_status_publish')->nullable();
+
+            // Catatan
             $table->text('note')->nullable();
+
+            // Timestamp otomatis
             $table->timestamp('created_at')->useCurrent();
         });
     }
@@ -50,6 +123,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('data_spasial_history');
-        Schema::dropIfExists('data_spasial');
+        Schema::dropIfExists('data_spasials');
     }
 };

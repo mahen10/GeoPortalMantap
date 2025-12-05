@@ -8,11 +8,6 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Yajra\DataTables\Facades\DataTables;
 
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use FilesystemIterator;
-
-
 class DataController extends Controller
 {
     // DATATABLE (server-side)
@@ -54,71 +49,99 @@ class DataController extends Controller
     // AJAX - Preview uploaded ZIP (during upload) -> convert and return layers (stores converted geojson into storage/public/temp/{uuid})
     public function ajaxUploadPreview(Request $request)
 {
+    // Validasi ZIP
     $request->validate([
         'file' => 'required|file|mimes:zip|max:204800'
     ]);
 
     $file = $request->file('file');
     $uuid = (string) Str::uuid();
-    $tempDir = storage_path('app/public/temp/'.$uuid);
+    $tempDir = storage_path('app/public/temp/' . $uuid);
 
-    if (!file_exists($tempDir)) mkdir($tempDir, 0777, true);
+    if (!file_exists($tempDir)) {
+        mkdir($tempDir, 0777, true);
+    }
 
     $zip = new \ZipArchive;
     $layers = [];
 
+    // ============================
+    // 1. Extract ZIP
+    // ============================
     if ($zip->open($file->getPathname()) === TRUE) {
         $zip->extractTo($tempDir);
         $zip->close();
+    } else {
+        return response()->json(['error' => 'ZIP gagal dibuka'], 422);
     }
 
-    // 🔥 FIX: Cari file SHP secara lebih kuat (case-insensitive + cek subfolder)
-    $files = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($tempDir)
-    );
-
+    // ============================
+    // 2. Cari file SHP aman (meskipun nama ada SPASI)
+    // ============================
     $shpFiles = [];
-    foreach ($files as $f) {
-        if (!$f->isFile()) continue;
+    $rii = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($tempDir));
 
-        $ext = strtolower($f->getExtension());
-        if ($ext === "shp") {
+    foreach ($rii as $f) {
+        if ($f->isDir()) continue;
+        if (strtolower($f->getExtension()) === 'shp') {
             $shpFiles[] = $f->getPathname();
         }
     }
 
-    // Jika tetap kosong → error
-    if (count($shpFiles) === 0) {
+    if (empty($shpFiles)) {
+        \Log::error("ZIP tidak berisi file SHP", ['folder' => $tempDir]);
         return response()->json([
-            "error" => "ZIP tidak berisi file SHP",
-            "debug" => scandir($tempDir) // bantu debug
+            'error' => 'ZIP tidak berisi file SHP'
         ], 422);
     }
 
-    // 🔥 Convert semua SHP ke geojson
+    // ============================
+    // 3. Convert setiap SHP → GeoJSON
+    // ============================
     foreach ($shpFiles as $shp) {
+
         $base = pathinfo($shp, PATHINFO_FILENAME);
-        $geojsonFile = $tempDir.'/'.$base.'.geojson';
+        $geojsonFile = $tempDir . '/' . $base . '.geojson';
 
-        $cmd = "mapshaper ".escapeshellarg($shp)." -o format=geojson ".escapeshellarg($geojsonFile);
-        exec($cmd);
+        // command mapshaper
+        $cmd = "mapshaper " . escapeshellarg($shp)
+             . " -o format=geojson " . escapeshellarg($geojsonFile);
 
-        if (file_exists($geojsonFile)) {
-            $json = json_decode(file_get_contents($geojsonFile), true);
-            $geom_type = $json['features'][0]['geometry']['type'] ?? 'Unknown';
+        exec($cmd . " 2>&1", $output, $returnCode);
 
-            $layers[] = [
-                'name' => $base,
-                'type' => 'geojson',
-                'path' => asset('storage/temp/'.$uuid.'/'.$base.'.geojson'),
-                'geom_type' => $geom_type
-            ];
+        if ($returnCode !== 0) {
+            \Log::error("Mapshaper error", [
+                'cmd'   => $cmd,
+                'output'=> $output
+            ]);
+            continue;
         }
+
+        if (!file_exists($geojsonFile)) {
+            \Log::error("GeoJSON tidak terbentuk", [
+                'file' => $geojsonFile
+            ]);
+            continue;
+        }
+
+        // baca geometry type
+        $json = json_decode(file_get_contents($geojsonFile), true);
+        $geom = $json['features'][0]['geometry']['type'] ?? 'Unknown';
+
+        // siapkan URL untuk frontend
+        $layers[] = [
+            'name'      => $base,
+            'type'      => 'geojson',
+            'path'      => asset('storage/temp/' . $uuid . '/' . $base . '.geojson'),
+            'geom_type' => $geom
+        ];
     }
 
-    return response()->json(['layers' => $layers]);
+    return response()->json([
+        'uuid'   => $uuid,
+        'layers' => $layers
+    ]);
 }
-
 
 
 

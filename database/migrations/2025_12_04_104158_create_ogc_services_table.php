@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -8,18 +9,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('metadata', function (Blueprint $table) {
+        Schema::create('ogc_services', function (Blueprint $table) {
             $table->id();
             $table->uuid('uuid')->unique();
-            $table->foreignId('data_spasial_id')->constrained('data_spasial')->cascadeOnDelete();
-            $table->string('title')->nullable();
-            $table->text('description')->nullable();
-            $table->string('publisher')->nullable();
-            $table->json('tags')->nullable();
-            $table->string('spatial_representation')->nullable();
-            $table->string('coordinate_system')->nullable();
-            $table->json('spatial_extent')->nullable();
-            $table->json('temporal_extent')->nullable();
+            $table->string('service_type'); // WMS/WFS/WMTS
+            $table->string('workspace')->nullable();
+            $table->string('store_name')->nullable();
+            $table->string('layer_name')->nullable();
+            $table->string('endpoint_url')->nullable();
             $table->tinyInteger('version')->default(1);
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
@@ -32,6 +29,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('metadata');
+        Schema::dropIfExists('ogc_services');
     }
 };

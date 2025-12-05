@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
         {
             $this->call([
                   RBACFinalSeeder::class,
+                  KugiSeeder::class,
             ]);
         }
 }

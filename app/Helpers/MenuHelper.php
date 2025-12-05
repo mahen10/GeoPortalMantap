@@ -84,8 +84,8 @@ class MenuHelper
             [
                 'title' => 'Data Spasial',
                 'icon'  => 'mdi mdi-map',
-                'route' => 'backend.data.index',
-                'show'  => $u->can('data.view'),
+                'route' => 'backend.data_spasial.index',
+                'show'  => $u->can('data_spasial.view'),
                 'children' => []
             ],
 

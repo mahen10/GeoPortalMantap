@@ -39,11 +39,25 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
+
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+
+    public function producedData(): HasMany
+    {
+        return $this->hasMany(DataSpasial::class, 'producer_id');
+    }
+
+    // Relasi: Pengguna bisa membuat banyak entri data spasial
+    public function createdData(): HasMany
+    {
+        return $this->hasMany(DataSpasial::class, 'created_by');
     }
 }

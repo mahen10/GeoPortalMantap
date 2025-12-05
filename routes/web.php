@@ -8,6 +8,8 @@ use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\BeritaController;
 use App\Http\Controllers\Admin\KategoriBeritaController;
 use App\Http\Controllers\Admin\JdihController;
+use App\Http\Controllers\Backend\DataSpasialController;
+
 use App\Http\Controllers\DataController;
 use App\Http\Controllers\MetadataController;
 use App\Http\Controllers\OgcController;
@@ -64,6 +66,13 @@ Route::middleware(['auth', 'backend'])
         // ============================
         // Kategori Berita (editor/admin)
         // ============================
+
+        Route::middleware('permission:data_spasial.view')->group(function () {
+            Route::get('data_spasial/datatable', [DataSpasialController::class, 'datatable'])->name('data_spasial.datatable');
+            // Karena proses upload multi-file menggunakan POST, kita gunakan Resource
+            Route::resource('data_spasial', DataSpasialController::class)->except(['create','edit']);
+        });
+
         Route::middleware('permission:kategori_berita.view')->group(function () {
             Route::get('kategori_berita/datatable', [KategoriBeritaController::class, 'datatable'])->name('kategori_berita.datatable');
             Route::resource('kategori_berita', KategoriBeritaController::class)->except(['create','edit']);
