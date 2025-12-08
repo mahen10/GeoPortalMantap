@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Metadata extends Model
@@ -14,31 +13,20 @@ class Metadata extends Model
 
     protected $table = 'metadata';
 
-    protected $casts = [
-        'tags' => 'array',
-        'spatial_extent' => 'array',
-        'temporal_extent' => 'array',
-        'data_quality' => 'array',
+    protected $fillable = [
+        'uuid', 'data_spasial_id', 'metadata_raw', 'metadata_format',
+        'publisher', 'tags', 'spatial_representation', 'coordinate_system',
+        'data_quality', 'lineage', 'license', 'access_constraints',
+        'version', 'created_by', 'updated_by'
     ];
 
-    public function dataSpasial(): BelongsTo
-    {
-        return $this->belongsTo(DataSpasial::class, 'data_spasial_id');
-    }
+    protected $casts = [
+        'tags' => 'array',
+        'data_quality' => 'array',
+        'version' => 'integer',
+    ];
 
-    public function createdBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by')->withDefault();
-    }
-
-    public function updatedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'updated_by')->withDefault();
-    }
-
-    // Relasi ke Katalog (Model yang merujuk ke Metadata)
-    public function katalogData(): HasOne
-    {
-        return $this->hasOne(KatalogData::class, 'metadata_id');
-    }
+    public function dataSpasial(): BelongsTo { return $this->belongsTo(DataSpasial::class, 'data_spasial_id'); }
+    public function createdBy(): BelongsTo { return $this->belongsTo(User::class, 'created_by')->withDefault(); }
+    public function updatedBy(): BelongsTo { return $this->belongsTo(User::class, 'updated_by')->withDefault(); }
 }

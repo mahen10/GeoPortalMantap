@@ -10,7 +10,6 @@ use App\Http\Controllers\Admin\KategoriBeritaController;
 use App\Http\Controllers\Admin\JdihController;
 use App\Http\Controllers\Backend\DataSpasialController;
 
-use App\Http\Controllers\DataController;
 use App\Http\Controllers\MetadataController;
 use App\Http\Controllers\OgcController;
 use App\Http\Controllers\KatalogController;
@@ -63,15 +62,37 @@ Route::middleware(['auth', 'backend'])
             Route::resource('permissions', PermissionController::class)->except(['create','edit']);
         });
 
+
+
+// =====================================
+        // MANAJEMEN DATA SPASIAL (INGESTION & WORKFLOW)
+        // =====================================
+        Route::middleware('permission:data_spasial.view')->group(function () {
+            // Khusus: Datatable (Read)
+            Route::get('data_spasial/datatable', [DataSpasialController::class, 'datatable'])->name('data_spasial.datatable');
+
+            // Khusus: Upload File (Create)
+            Route::post('data_spasial/upload-file', [DataSpasialController::class, 'uploadFile'])->name('data_spasial.upload_file');
+            
+            // Resource standar (Index, Show, Store, Update, Destroy)
+            Route::resource('data_spasial', DataSpasialController::class);
+        
+        
+           Route::get('data_spasial/{data_spasial}', [DataSpasialController::class, 'show'])->name('data_spasial.show');
+            
+            // Route Khusus: Menghasilkan GeoJSON untuk Preview Peta OpenLayers
+            Route::get('data_spasial/{data_spasial}/preview', [DataSpasialController::class, 'getLayerPreview'])->name('data_spasial.preview');
+
+            // Resource standar (Index, Store, Update, Destroy)
+            Route::resource('data_spasial', DataSpasialController::class)->except(['show']); // Kecualikan show karena sudah didefinisikan di atas
+        });
+
+
         // ============================
         // Kategori Berita (editor/admin)
         // ============================
 
-        Route::middleware('permission:data_spasial.view')->group(function () {
-            Route::get('data_spasial/datatable', [DataSpasialController::class, 'datatable'])->name('data_spasial.datatable');
-            // Karena proses upload multi-file menggunakan POST, kita gunakan Resource
-            Route::resource('data_spasial', DataSpasialController::class)->except(['create','edit']);
-        });
+      
 
         Route::middleware('permission:kategori_berita.view')->group(function () {
             Route::get('kategori_berita/datatable', [KategoriBeritaController::class, 'datatable'])->name('kategori_berita.datatable');

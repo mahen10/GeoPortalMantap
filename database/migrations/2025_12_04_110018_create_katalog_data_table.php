@@ -11,6 +11,11 @@ return new class extends Migration
         Schema::create('katalog_data', function (Blueprint $table) {
             $table->id();
 
+            // PENYESUAIAN KRITIS: FK ke data_spasials sebagai kunci utama katalog
+            $table->foreignId('data_spasial_id')
+                ->constrained('data_spasials')
+                ->cascadeOnDelete();
+            
             // FK ke metadata
             $table->foreignId('metadata_id')
                 ->constrained('metadata')
@@ -22,24 +27,16 @@ return new class extends Migration
                 ->constrained('ogc_services')
                 ->nullOnDelete();
 
-            // FK KUGI
-            $table->foreignId('kugi_tema_id')
-                ->nullable()
-                ->constrained('kugi_tema')
-                ->nullOnDelete();
-            $table->foreignId('kugi_subtema_id')
-                ->nullable()
-                ->constrained('kugi_subtema')
-                ->nullOnDelete();
-            $table->foreignId('kugi_unsur_id')
-                ->nullable()
-                ->constrained('kugi_unsur')
-                ->nullOnDelete();
+            // FK KUGI (DIHAPUS KARENA SUDAH ADA DI data_spasials)
+            // $table->foreignId('kugi_tema_id')->nullable()->constrained('kugi_tema')->nullOnDelete();
+            // $table->foreignId('kugi_subtema_id')->nullable()->constrained('kugi_subtema')->nullOnDelete();
+            // $table->foreignId('kugi_unsur_id')->nullable()->constrained('kugi_unsur')->nullOnDelete();
 
             $table->string('kugi_kode')->nullable();
             $table->uuid('uuid')->unique();
 
-            $table->string('title');
+            // Redundansi: Ambil dari data_spasials/metadata
+            $table->string('title')->nullable(); 
             $table->text('description')->nullable();
             $table->string('publisher')->nullable();
             $table->json('tags')->nullable();

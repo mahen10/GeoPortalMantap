@@ -43,6 +43,21 @@ return new class extends Migration
             $table->string('srs')->nullable();
             $table->json('bbox')->nullable();
 
+            // PENYESUAIAN KRITIS: Menambahkan FK KUGI
+            $table->foreignId('kugi_tema_id')
+                ->nullable()
+                ->constrained('kugi_tema')
+                ->nullOnDelete();
+            $table->foreignId('kugi_subtema_id')
+                ->nullable()
+                ->constrained('kugi_subtema')
+                ->nullOnDelete();
+            $table->foreignId('kugi_unsur_id')
+                ->nullable()
+                ->constrained('kugi_unsur')
+                ->nullOnDelete();
+            // END PENYESUAIAN KRITIS
+
             // Status workflow
             $table->boolean('is_published')->default(false);
             $table->tinyInteger('status_verifikasi')->default(0);

@@ -63,15 +63,20 @@ return [
             'throw' => false,
             'report' => false,
         ],
-        // --- TAMBAHKAN KONFIGURASI DISK BARU DI BAWAH INI ---
-        'geodata' => [
-            'driver' => 'local',
-            // Menunjuk ke folder storage/app/geodata
-            'root' => storage_path('app/geodata'), 
-            // File ini biasanya bersifat private/tidak langsung diakses publik
-            'visibility' => 'private', 
-        ],
-        // --- AKHIR KONFIGURASI DISK BARU ---
+        
+        'temp_uploads' => [
+        'driver' => 'local',
+        'root' => storage_path('app/temp_uploads'), // Akan digunakan untuk penyimpanan sementara
+        'url' => env('APP_URL').'/storage/temp_uploads',
+        'visibility' => 'private',
+    ],
+
+    'data_spasial_final' => [
+        'driver' => 'local',
+        'root' => storage_path('app/data_spasial_final'), // Akan digunakan setelah verifikasi
+        'url' => env('APP_URL').'/storage/data_spasial_final',
+        'visibility' => 'private',
+    ],
 
     ],
 

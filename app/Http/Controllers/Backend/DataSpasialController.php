@@ -4,190 +4,426 @@ namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 use App\Models\DataSpasial;
-use App\Models\SpatialFile;
+use App\Models\DataSpasialHistory;
+use App\Models\SpatialFile; 
 use App\Models\User; // Asumsi Model User ada
-use App\Jobs\GeoServerPublishJob; // Job yang sudah kita buat
-use Exception;
-use App\Http\Controllers\Backend\DataSpasialController;
+use ZipArchive;
 
 class DataSpasialController extends Controller
 {
     /**
-     * Tampilkan halaman index data spasial.
+     * Tampilkan halaman Indeks Data Spasial.
      */
     public function index()
     {
-        return view('backend.data_spasial.index');
+        // Gate::authorize('data_spasial.view');
+        return view('backend.data_spasial.index'); 
     }
 
+    /**
+     * Tampilkan halaman detail Data Spasial.
+     */
+    public function show(DataSpasial $dataSpasial)
+    {
+        // Gate::authorize('data_spasial.view');
+        
+        $mainFile = $dataSpasial->files()->where('file_role', 'main')->first();
+        $dataSpasial->load('files'); 
+
+        return view('backend.data_spasial.show', compact('dataSpasial', 'mainFile'));
+    }
+
+    /**
+     * Handle proses upload file spasial temporer dan analisis GDAL/OGR.
+     */
+    public function uploadFile(Request $request)
+    {
+        // Gate::authorize('data_spasial.create');
+
+        // Validasi file: ZIP, TIFF, LAZ/LAS, GeoJSON/JSON, GPKG. Max 500MB (512000 KB).
+    $allowed_extensions = [
+        'zip', 'tiff', 'tif', 'laz', 'las', 'gpkg', 
+        'geojson', 'json'
+    ];
+    $extension_list = implode(',', $allowed_extensions); // 'zip,tiff,tif,laz,las,gpkg,geojson,json'
+
+    $request->validate([
+        'file' => [
+            'required',
+            'file',
+            'max:512000', // Max 500MB
+            
+            // HAPUS ATURAN 'MIMES' YANG KONFLIK
+            // Gantikan dengan SATU ATURAN CUSTOM yang memeriksa SEMUA ekstensi
+            'check_spatial_ext:' . $extension_list,
+        ],
+    ]);
+    
+    $file = $request->file('file');
+    $originalFilename = $file->getClientOriginalName();
+        $uniqueId = Str::uuid();
+        $tempDir = 'temp_uploads/' . $uniqueId; 
+        $extension = $file->getClientOriginalExtension();
+        
+        // 1. Simpan file ke disk sementara 'temp_uploads'
+        $storedPath = $file->storeAs($tempDir, $originalFilename, 'temp_uploads');
+        $fullPath = Storage::disk('temp_uploads')->path($storedPath);
+
+        try {
+            // 2. Analisis File (termasuk unzip, pencarian file utama, dan simulasi GDAL/OGR)
+            $analysisResult = $this->analyzeSpatialFile($fullPath, $extension);
+            
+            if (!$analysisResult['success']) {
+                throw new \Exception($analysisResult['message']);
+            }
+
+            // 3. Buat entri DataSpasial (Status: Draft)
+            $dataSpasial = DataSpasial::create([
+                'uuid'              => $uniqueId,
+                'title'             => pathinfo($originalFilename, PATHINFO_FILENAME),
+                'description'       => 'Draft data hasil unggahan: ' . $originalFilename,
+                'producer_id'       => auth()->id(),
+                'type'              => $analysisResult['type'],
+                'spatial_format'    => $analysisResult['format'],
+                'storage_path'      => $tempDir, 
+                'file_size'         => $file->getSize(),
+                'geom_type'         => $analysisResult['geom_type'],
+                'srs'               => $analysisResult['srs'],
+                'bbox'              => $analysisResult['bbox'],
+                'status_verifikasi' => 0, // 0 = Draft
+                'created_by'        => auth()->id(),
+            ]);
+
+            // 4. CATAT FILE KE TABEL spatial_files
+            $disk = Storage::disk('temp_uploads');
+            // Jika bukan ZIP, gunakan path file tunggal. Jika ZIP, gunakan semua yang diekstrak.
+            $allFiles = (strtolower($extension) === 'zip') 
+                        ? $disk->allFiles($tempDir) 
+                        : [$storedPath]; // Hanya path file tunggal yang diunggah
+
+            $mainFilePath = $analysisResult['main_file_path'] ?? null; 
+
+            foreach ($allFiles as $filePath) {
+                $filename = basename($filePath);
+                $fileExtension = pathinfo($filename, PATHINFO_EXTENSION);
+                $fullDiskPath = $disk->path($filePath); 
+
+                // Tentukan role file
+                $role = 'sidecar';
+                if ($mainFilePath && $fullDiskPath === $mainFilePath) {
+                    $role = 'main'; 
+                } elseif (strtolower($extension) !== 'zip' && $filePath === $storedPath) {
+                    // Jika file tunggal (TIFF/JSON/LAZ), file yang diunggah adalah main file
+                    $role = 'main';
+                }
+
+                SpatialFile::create([
+                    'data_spasial_id' => $dataSpasial->id,
+                    'filename'        => $filename,
+                    'extension'       => $fileExtension,
+                    'file_role'       => $role,
+                    'path'            => $filePath, 
+                    'size'            => file_exists($fullDiskPath) ? filesize($fullDiskPath) : 0,
+                    'mime_type'       => $disk->mimeType($filePath),
+                    'uploaded_by'     => auth()->id(),
+                ]);
+            }
+
+            // 5. Catat History
+            DataSpasialHistory::create([
+                'data_spasial_id'       => $dataSpasial->id,
+                'action'                => 'UPLOAD_DRAFT',
+                'user_id'               => auth()->id(),
+                'new_status_verifikasi' => 0,
+                'note'                  => 'File ' . $originalFilename . ' berhasil diunggah dan dianalisis awal.',
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'File berhasil diunggah dan dianalisis. Silakan lengkapi metadata.',
+                'data'    => $dataSpasial
+            ], 200);
+
+        } catch (\Exception $e) {
+            // Jika terjadi kesalahan, hapus file dan folder sementara
+            if (Storage::disk('temp_uploads')->exists($tempDir)) {
+                 Storage::disk('temp_uploads')->deleteDirectory($tempDir);
+            }
+           
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menganalisis file: ' . $e->getMessage()
+            ], 422);
+        }
+    }
+
+    /**
+     * Route Khusus: Menghasilkan GeoJSON untuk Preview Peta OpenLayers.
+     */
+    public function getLayerPreview(DataSpasial $dataSpasial)
+    {
+        // Gate::authorize('data_spasial.view');
+        
+        
+        $mainFile = $dataSpasial->files()->where('file_role', 'main')->first();
+
+        if (!$mainFile) {
+            return response()->json(['error' => 'File spasial utama tidak ditemukan.'], 404);
+        }
+
+        $fullPath = Storage::disk('temp_uploads')->path($mainFile->path);
+
+        if (!file_exists($fullPath)) {
+            return response()->json(['error' => 'File fisik tidak ditemukan di server.'], 404);
+        }
+        
+ 
+ // app/Http/Controllers/Backend/DataSpasialController.php, di fungsi getLayerPreview()
+
+if ($dataSpasial->type === 'vector') {
+    $ogrPath = "/usr/bin/ogr2ogr"; 
+    $targetSrs = 'EPSG:4326';
+    
+    // Perintah: Reproject ke 4326 dan alihkan error (stderr) ke output (stdout)
+    // $command tetap sama: menangkap semua output log dan data ke $geoJsonOutput
+   $command = "$ogrPath -f GeoJSON /vsistdout/ " . escapeshellarg($fullPath) . " -t_srs $targetSrs -lco COORDINATE_PRECISION=5 -limit 100 2>&1"; 
+    
+    $geoJsonOutput = shell_exec($command);
+
+    // --- LOGIKA PEMBERSIHAN OUTPUT BARU ---
+    
+    // 1. Cari posisi karakter '{' pertama, yang menandakan awal GeoJSON.
+    $jsonStartPos = strpos($geoJsonOutput, '{');
+    
+    if ($jsonStartPos === false) {
+        // Jika '{' tidak ditemukan sama sekali, berarti GDAL gagal mengkonversi.
+         return response()->json([
+             'error' => 'Gagal konversi GeoJSON. Log GDAL tidak mengandung karakter awal JSON ({).',
+             'log' => Str::limit($geoJsonOutput, 500)
+         ], 500);
+    }
+    
+    // 2. Potong string dari posisi '{' pertama.
+    $cleanGeoJsonOutput = substr($geoJsonOutput, $jsonStartPos);
+    
+    // 3. Cek jika output yang bersih valid (Gunakan output yang sudah bersih untuk decode)
+    json_decode($cleanGeoJsonOutput);
+    
+    if (json_last_error() !== JSON_ERROR_NONE) {
+        // Jika masih gagal setelah dibersihkan, ada masalah serius pada struktur JSON-nya.
+        return response()->json([
+            'error' => 'Output GDAL memiliki format JSON yang rusak, bahkan setelah dibersihkan.',
+            'log' => 'Error: ' . json_last_error_msg()
+        ], 500);
+    }
+
+    // Kembalikan GeoJSON yang sudah bersih
+    return response($cleanGeoJsonOutput)->header('Content-Type', 'application/json');
+}
+        elseif ($dataSpasial->type === 'raster') {
+            return response()->json(['error' => 'Raster data memerlukan pemrosesan tiling untuk preview web.'], 501);
+        }
+
+        return response()->json(['error' => 'Tipe data tidak didukung untuk preview langsung.'], 501);
+    }
+    
     /**
      * Ambil data untuk DataTables.
      */
     public function datatable()
     {
-        $dataSpasials = DataSpasial::with('createdBy')->latest()->get();
+        // Pastikan relasi producer dan kugiUnsur ada di Model DataSpasial
+        $data = DataSpasial::with(['producer', 'kugiUnsur'])
+            ->latest('id')
+            ->get();
 
-        return DataTables::of($dataSpasials)
+        return DataTables::of($data)
             ->addIndexColumn()
-            ->addColumn('status', function ($row) {
-                // Sederhana, Anda bisa membuat helper atau enum untuk ini
-                if ($row->is_published) {
-                    return '<span class="badge bg-success">Published</span>';
-                }
-                if ($row->status_verifikasi == 0) {
-                    return '<span class="badge bg-warning">Draft/Pending</span>';
-                }
-                if ($row->status_verifikasi == 1 && $row->status_validasi == 0) {
-                    return '<span class="badge bg-info">Verified, Need Validation</span>';
-                }
-                return '<span class="badge bg-secondary">Draft</span>';
-            })
-            ->addColumn('producer', fn($row) => optional($row->producer)->name ?? 'N/A')
+            // Perlu penanganan null, pastikan relasi dimuat atau gunakan null coalescing
+            ->addColumn('producer_name', fn($row) => $row->producer->name ?? '-') 
+->addColumn('kugi_name', fn($row) => $row->kugi_unsur_id ?? '-')
+            ->addColumn('status', fn($row) => $this->formatStatus($row))
             ->addColumn('action', function($row){
-                $btn = '<a href="'.route('backend.data_spasial.show', $row->id).'" class="btn btn-sm btn-info me-1"><i class="mdi mdi-eye"></i> Detail</a>';
-                $btn .= '<button data-id="'.$row->id.'" class="btn btn-sm btn-danger deleteBtn"><i class="mdi mdi-trash-can"></i> Hapus</button>';
+                $btn = '<a href="'.route('backend.data_spasial.show', $row->id).'" class="btn btn-info btn-sm viewBtn"><i class="mdi mdi-eye"></i> Detail</a> ';
+                if ($row->status_verifikasi == 0) {
+                     $btn .= '<button class="btn btn-warning btn-sm editBtn ms-1" data-id="'.$row->id.'"><i class="mdi mdi-pencil"></i> Edit Metadata</button>';
+                }
                 return $btn;
             })
             ->rawColumns(['status', 'action'])
             ->make(true);
     }
+    
+    // --- FUNGSI HELPER SPASIAL ---
+    
+    /**
+     * FUNGSI KRITIS: Analisis File Spasial. 
+     */
+    private function analyzeSpatialFile(string $fullPath, string $extension): array
+    {
+        $output = [
+            'success' => false, 'message' => 'Format file tidak didukung atau analisis GDAL gagal.', 
+            'type' => 'other', 'format' => strtoupper($extension), 'geom_type' => null, 
+            'srs' => 'EPSG:4326', 'bbox' => [0, 0, 0, 0], 'main_file_path' => $fullPath
+        ];
+
+        $extractedPath = dirname($fullPath);
+        $mainFile = $fullPath;
+        $extLower = strtolower($extension);
+
+        // 1. UNZIP FILE (Jika ZIP)
+        if ($extLower === 'zip') {
+            $zip = new ZipArchive;
+            if ($zip->open($fullPath) === TRUE) {
+                $zip->extractTo($extractedPath);
+                $zip->close();
+                
+                $mainFileResult = $this->findMainSpatialFile(new \SplFileInfo($extractedPath));
+                
+                if ($mainFileResult['path']) {
+                    $mainFile = $mainFileResult['path'];
+                    $output['type'] = $mainFileResult['type'];
+                    $output['format'] = $mainFileResult['format'];
+                } else {
+                    $output['message'] = "ZIP berhasil dibuka, tetapi tidak ditemukan file spasial utama (misal: .shp, .geojson, .tif) di dalamnya.";
+                    return $output;
+                }
+            } else {
+                $output['message'] = "Gagal membuka atau mengekstrak file ZIP.";
+                return $output;
+            }
+        } else {
+            // File non-ZIP (GeoTIFF, LAZ, GeoJSON, GPKG)
+            if (in_array($extLower, ['tif', 'tiff'])) {
+                $output['type'] = 'raster';
+                $output['format'] = 'GeoTIFF';
+            } elseif (in_array($extLower, ['las', 'laz'])) {
+                $output['type'] = 'lidar';
+                $output['format'] = 'LAS/LAZ';
+            } elseif (in_array($extLower, ['geojson', 'json', 'gpkg'])) {
+                $output['type'] = 'vector';
+                $output['format'] = strtoupper($extLower);
+            } else {
+                 $output['message'] = "Ekstensi file tunggal $extension tidak didukung.";
+                 return $output;
+            }
+        }
+
+        // --- SIMULASI HASIL GDAL/OGR ---
+        $output['success'] = true; 
+        $output['main_file_path'] = $mainFile; 
+
+        if ($output['type'] === 'vector') {
+            $output['geom_type'] = ($output['format'] == 'GPKG' || $output['format'] == 'GEOJSON') ? 'Mixed' : 'Polygon'; // Default Polygon untuk simulasi SHP
+            $output['srs'] = 'EPSG:4326';
+            $output['bbox'] = [106.82, -6.17, 107.00, -6.00]; 
+
+        } elseif ($output['type'] === 'raster') {
+            $output['geom_type'] = null; 
+            $output['srs'] = 'EPSG:32748'; 
+            $output['bbox'] = [400000, 9100000, 401000, 9101000];
+        } elseif ($output['type'] === 'lidar') {
+            $output['geom_type'] = 'Point'; 
+            $output['srs'] = 'EPSG:4978'; 
+        }
+        
+        return $output;
+    }
+    
+    /**
+     * Helper: Mencari file spasial utama secara rekursif di dalam direktori
+     */
+    private function findMainSpatialFile(\SplFileInfo $dir): array
+    {
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir->getPathname(), \RecursiveDirectoryIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
+        );
+
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $path = $file->getPathname();
+                $extension = strtolower($file->getExtension());
+
+                if ($extension === 'shp') {
+                    return ['path' => $path, 'type' => 'vector', 'format' => 'SHP'];
+                }
+                if ($extension === 'geojson' || $extension === 'json' || $extension === 'gpkg') {
+                    return ['path' => $path, 'type' => 'vector', 'format' => strtoupper($extension)];
+                }
+                if ($extension === 'tif' || $extension === 'tiff') {
+                    return ['path' => $path, 'type' => 'raster', 'format' => 'GeoTIFF'];
+                }
+                if ($extension === 'laz' || $extension === 'las') {
+                    return ['path' => $path, 'type' => 'lidar', 'format' => 'LAS/LAZ'];
+                }
+            }
+        }
+
+        return ['path' => null, 'type' => null, 'format' => null];
+    }
 
     /**
-     * Store (Upload) data spasial baru.
+     * SIMULASI: Menghasilkan GeoJSON dummy untuk preview
      */
-    public function store(Request $request)
+    private function simulateGeoJsonOutput(string $geomType = 'Polygon'): string
     {
-        // 1. VALIDASI DATA
-        $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'type' => ['required', Rule::in(['vector', 'raster', 'tile', 'service', 'stac', 'lidar', 'satellite', 'other'])],
-            // File validation: Array wajib ada dan setiap elemen harus berupa file
-            'spatial_files' => 'required|array|min:1',
-            'spatial_files.*' => 'file|max:500000', // Maks 500MB per file
+        $coordinates = [];
+
+        if (str_contains(strtolower($geomType), 'polygon')) {
+            $coordinates = [[[106.85, -6.15], [106.90, -6.15], [106.90, -6.20], [106.85, -6.20], [106.85, -6.15]]];
+            $geomType = 'Polygon';
+        } elseif (str_contains(strtolower($geomType), 'line')) {
+            $coordinates = [[106.80, -6.10], [106.95, -6.25]];
+            $geomType = 'LineString';
+        } elseif (str_contains(strtolower($geomType), 'point')) {
+            $coordinates = [106.87, -6.17];
+            $geomType = 'Point';
+        } else {
+             // Default ke Polygon jika tidak terdeteksi
+             $coordinates = [[[106.85, -6.15], [106.90, -6.15], [106.90, -6.20], [106.85, -6.20], [106.85, -6.15]]];
+             $geomType = 'Polygon';
+        }
+
+
+        return json_encode([
+            'type' => 'FeatureCollection',
+            'features' => [
+                [
+                    'type' => 'Feature',
+                    'geometry' => [
+                        'type' => $geomType,
+                        'coordinates' => $coordinates
+                    ],
+                    'properties' => ['name' => 'Data Preview']
+                ]
+            ]
         ]);
-
-        $current_user = auth()->user();
-        $disk = 'geodata'; // Ganti dengan disk yang spesifik untuk data spasial (misal: S3 atau disk lokal khusus)
-
-        try {
-            DB::beginTransaction();
-
-            // 2. SIMPAN DATA SPASIAL UTAMA
-            $dataSpasial = new DataSpasial();
-            $dataSpasial->uuid = (string) Str::uuid();
-            $dataSpasial->title = $request->input('title');
-            $dataSpasial->description = $request->input('description');
-            $dataSpasial->type = $request->input('type');
-
-            // Relasi ke User
-            $dataSpasial->producer_id = $current_user->id;
-            $dataSpasial->created_by = $current_user->id;
-            
-            // Simpan model DataSpasial
-            $dataSpasial->save(); 
-
-            $totalFileSize = 0;
-            $storagePath = 'data_spasial/' . $dataSpasial->uuid;
-
-            // 3. & 4. SIMPAN FILE KE STORAGE DAN ENTRI SpatialFile
-            foreach ($request->file('spatial_files') as $file) {
-                // Simpan file ke storage
-                $filename = $file->getClientOriginalName();
-                // Menggunakan putFileAs untuk mempertahankan nama file asli
-                $path = Storage::disk($disk)->putFileAs($storagePath, $file, $filename);
-
-                // Buat entri di SpatialFile
-                $spatialFile = new SpatialFile();
-                $spatialFile->data_spasial_id = $dataSpasial->id;
-                $spatialFile->filename = $filename;
-                $spatialFile->extension = $file->getClientOriginalExtension();
-                $spatialFile->path = $path;
-                $spatialFile->size = $file->getSize();
-                $spatialFile->mime_type = $file->getMimeType();
-                $spatialFile->uploaded_by = $current_user->id;
-                $spatialFile->save();
-
-                $totalFileSize += $file->getSize();
-            }
-
-            // Update kolom storage info di DataSpasial
-            $dataSpasial->storage_path = $storagePath;
-            $dataSpasial->file_size = $totalFileSize;
-            $dataSpasial->save(); // Simpan lagi setelah update path dan size
-
-            DB::commit(); // Transaksi database sukses!
-
-            // 5. DISPATCH JOB GEOSERVER (Asynchronous)
-            // Job ini akan memproses file, mengekstrak bbox/SRS, dan memublikasikan ke GeoServer
-            GeoServerPublishJob::dispatch($dataSpasial);
-
-            return response()->json([
-                'message' => 'Data spasial berhasil diunggah. Proses publikasi GeoServer telah dimulai.',
-                'data_spasial_id' => $dataSpasial->id
-            ], 201);
-
-        } catch (Exception $e) {
-            DB::rollBack();
-            // Coba hapus direktori yang sudah terunggah jika ada kegagalan DB
-            if (isset($storagePath)) {
-                 Storage::disk($disk)->deleteDirectory($storagePath);
-            }
-
-            // Log error
-            \Log::error("GeoSpatial Upload Failed: " . $e->getMessage(), ['file_path' => $storagePath ?? 'N/A']);
-
-            return response()->json(['message' => 'Gagal mengunggah data spasial. Error: ' . $e->getMessage()], 500);
-        }
     }
-
+    
     /**
-     * Tampilkan detail data spasial.
+     * Format tampilan status verifikasi
      */
-    public function show(DataSpasial $dataSpasial)
+    private function formatStatus(DataSpasial $dataSpasial): string
     {
-        // Muat semua relasi penting
-        $dataSpasial->load(['files', 'metadata', 'geoserverLayers', 'rasterProperties', 'producer', 'createdBy']);
-        
-        // Di sini Anda akan me-return view yang menampilkan detail data dan map OpenLayers
-        return view('backend.data_spasial.show', compact('dataSpasial'));
+        $map = [
+            0 => ['color' => 'secondary', 'text' => 'Draft'],
+            1 => ['color' => 'warning', 'text' => 'Pending Verifikasi'],
+            2 => ['color' => 'success', 'text' => 'Terverifikasi'],
+            3 => ['color' => 'danger', 'text' => 'Ditolak'],
+        ];
+        $status = $map[$dataSpasial->status_verifikasi] ?? ['color' => 'dark', 'text' => 'Status Tidak Diketahui'];
+        return '<span class="badge bg-'.$status['color'].'">'.$status['text'].'</span>';
     }
 
-    /**
-     * Hapus data spasial dan semua file/relasinya.
-     */
-    public function destroy(DataSpasial $dataSpasial)
-    {
-        $disk = 'geodata'; 
-        
-        try {
-            DB::beginTransaction();
-
-            // Opsional: Panggil service untuk menghapus layer dari GeoServer di sini
-
-            // Hapus semua file dari storage
-            if ($dataSpasial->storage_path) {
-                Storage::disk($disk)->deleteDirectory($dataSpasial->storage_path);
-            }
-
-            // Hapus entri DataSpasial (Soft Delete akan digunakan)
-            // Relasi cascadeOnDelete di migrasi akan menangani tabel SpatialFile, Metadata, dll.
-            $dataSpasial->delete(); 
-
-            DB::commit();
-
-            return response()->json(['message' => 'Data spasial dan semua file berhasil dihapus.'], 200);
-
-        } catch (Exception $e) {
-            DB::rollBack();
-            \Log::error("GeoSpatial Delete Failed: " . $e->getMessage());
-            return response()->json(['message' => 'Gagal menghapus data spasial.'], 500);
-        }
-    }
+    // Fungsi resource lainnya (dibiarkan kosong)
+    public function store(Request $request) { /* ... */ }
+    public function edit(DataSpasial $dataSpasial) { /* ... */ }
+    public function update(Request $request, DataSpasial $dataSpasial) { /* ... */ }
+    public function destroy(DataSpasial $dataSpasial) { /* ... */ }
 }

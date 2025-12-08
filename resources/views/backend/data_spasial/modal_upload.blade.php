@@ -1,46 +1,42 @@
-<div class="modal fade" id="uploadModal">
-  <div class="modal-dialog">
-    <form id="uploadForm" class="modal-content" enctype="multipart/form-data">
-      @csrf
-      <div class="modal-header">
-        <h5 class="modal-title">Unggah Data Spasial Baru</h5>
-        <button class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body">
-        <div class="alert alert-danger d-none error-area"></div>
+<div class="modal fade" id="uploadModal" tabindex="-1" role="dialog" aria-labelledby="uploadModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            {{-- OVERLAY LOADER --}}
+            <div id="loadingOverlay" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255, 255, 255, 0.9); z-index: 1050; display: none; text-align: center; padding-top: 100px;">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <h5 class="mt-3 text-primary">Sedang Menganalisis Data...</h5>
+                <p>Proses ini bisa memakan waktu hingga beberapa menit (GDAL/OGR). Mohon jangan menutup jendela.</p>
+                <div class="progress mt-3 mx-5" style="height: 25px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" id="progressBar" style="width: 0%">0%</div>
+                </div>
+            </div>
+            {{-- END OVERLAY LOADER --}}
 
-        <div class="mb-3">
-          <label>Judul Data <span class="text-danger">*</span></label>
-          <input name="title" class="form-control" required/>
-        </div>
+            <div class="modal-header">
+                <h5 class="modal-title" id="uploadModalLabel">Unggah Data Spasial Baru</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" id="closeModalBtn"></button>
+            </div>
+            <form id="uploadForm" enctype="multipart/form-data">
+                @csrf 
+                <div class="modal-body">
+                    <div class="alert alert-danger error-area d-none"></div>
 
-        <div class="mb-3">
-          <label>Deskripsi</label>
-          <textarea name="description" class="form-control" rows="3"></textarea>
+                    <p>Unggah file spasial Anda dalam format **ZIP** (untuk Shapefile), **GeoTIFF** (`.tif`, `.tiff`), atau **LAZ** yang valid. Ukuran maksimal: 500 MB.</p>
+                    
+                    <div class="mb-3">
+                        <label for="file" class="form-label">Pilih File</label>
+                        <input type="file" class="form-control" id="file" name="file" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="cancelUploadBtn">Tutup</button>
+                    <button type="submit" class="btn btn-primary" id="btnUpload">
+                        <i class="mdi mdi-cloud-upload"></i> Unggah & Analisis
+                    </button>
+                </div>
+            </form>
         </div>
-
-        <div class="mb-3">
-          <label>Tipe Data Spasial <span class="text-danger">*</span></label>
-          <select name="type" class="form-control" required>
-            <option value="vector">Vector</option>
-            <option value="raster">Raster (Citra/DEM)</option>
-            <option value="tile">Tile (Vektor/Raster)</option>
-            <option value="lidar">Lidar</option>
-            <option value="satellite">Satellite</option>
-            <option value="other">Lainnya</option>
-          </select>
-        </div>
-
-        <div class="mb-3">
-          <label>File Spasial (Multiple Files Allowed) <span class="text-danger">*</span></label>
-          <input type="file" name="spatial_files[]" class="form-control" multiple required/>
-          <small class="text-muted">Untuk Shapefile, unggah semua file (.shp, .dbf, .shx, dll.). Untuk GeoTIFF/LAS, unggah file utamanya.</small>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="mdi mdi-close"></i> Tutup</button>
-        <button type="submit" class="btn btn-success"><i class="mdi mdi-upload"></i> Unggah & Simpan</button>
-      </div>
-    </form>
-  </div>
+    </div>
 </div>

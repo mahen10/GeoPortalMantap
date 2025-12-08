@@ -13,17 +13,16 @@ class SpatialFile extends Model
 
     protected $table = 'spatial_files';
 
-    protected $casts = [
-        'properties' => 'array',
+    protected $fillable = [
+        'data_spasial_id', 'filename', 'extension', 'file_role', 'path',
+        'size', 'mime_type', 'checksum', 'properties', 'uploaded_by'
     ];
 
-    public function dataSpasial(): BelongsTo
-    {
-        return $this->belongsTo(DataSpasial::class, 'data_spasial_id');
-    }
+    protected $casts = [
+        'properties' => 'array',
+        'size' => 'integer',
+    ];
 
-    public function uploader(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'uploaded_by')->withDefault();
-    }
+    public function dataSpasial(): BelongsTo { return $this->belongsTo(DataSpasial::class, 'data_spasial_id'); }
+    public function uploadedBy(): BelongsTo { return $this->belongsTo(User::class, 'uploaded_by')->withDefault(); }
 }

@@ -9,17 +9,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class DataVersion extends Model
 {
     use HasFactory;
-
+    
     protected $table = 'data_versions';
-    public $timestamps = false; // Karena created_at di-handle manual
+    public $timestamps = false; // Karena hanya menggunakan created_at
 
-    public function dataSpasial(): BelongsTo
-    {
-        return $this->belongsTo(DataSpasial::class, 'data_spasial_id');
-    }
+    protected $fillable = [
+        'data_spasial_id', 'version_tag', 'change_log', 'created_by', 'created_at'
+    ];
 
-    public function createdBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by')->withDefault();
-    }
+    public function dataSpasial(): BelongsTo { return $this->belongsTo(DataSpasial::class, 'data_spasial_id'); }
+    public function createdBy(): BelongsTo { return $this->belongsTo(User::class, 'created_by')->withDefault(); }
 }

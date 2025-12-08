@@ -9,25 +9,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class GeoserverLog extends Model
 {
     use HasFactory;
+    protected $table = 'geoserver_logs';
+    public $timestamps = false; // Hanya menggunakan created_at
 
-    // Tambahkan properti $fillable ini
     protected $fillable = [
-        'data_spasial_id', // Wajib, sesuai error log
-        'action',          // Kolom lain yang Anda simpan (misal: UPLOAD, PUBLISH, SUCCESS, ERROR)
-        'message',         // Kolom lain (detail log/pesan error)
-        'type',            // Kolom lain (misal: INFO, WARNING, CRITICAL)
+        'data_spasial_id', 'operation', 'endpoint', 'request_payload', 
+        'response_payload', 'http_status', 'user_id', 'created_at'
     ];
 
-    protected $table = 'geoserver_logs';
-    public $timestamps = false; // Karena created_at di-handle manual
+    protected $casts = [
+        'http_status' => 'integer',
+    ];
 
-    public function dataSpasial(): BelongsTo
-    {
-        return $this->belongsTo(DataSpasial::class, 'data_spasial_id')->withDefault();
-    }
-
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'user_id')->withDefault();
-    }
+    public function dataSpasial(): BelongsTo { return $this->belongsTo(DataSpasial::class, 'data_spasial_id')->withDefault(); }
+    public function user(): BelongsTo { return $this->belongsTo(User::class, 'user_id')->withDefault(); }
 }

@@ -9,17 +9,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class DataUsageLog extends Model
 {
     use HasFactory;
-
     protected $table = 'data_usage_logs';
-    public $timestamps = false; // Karena created_at di-handle manual
+    public $timestamps = false; // Hanya menggunakan created_at
 
-    public function dataSpasial(): BelongsTo
-    {
-        return $this->belongsTo(DataSpasial::class, 'data_spasial_id')->withDefault();
-    }
+    protected $fillable = [
+        'data_spasial_id', 'user_id', 'action', 'ip_address', 
+        'user_agent', 'notes', 'created_at'
+    ];
 
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'user_id')->withDefault();
-    }
+    public function dataSpasial(): BelongsTo { return $this->belongsTo(DataSpasial::class, 'data_spasial_id')->withDefault(); }
+    public function user(): BelongsTo { return $this->belongsTo(User::class, 'user_id')->withDefault(); }
 }

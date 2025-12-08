@@ -10,21 +10,18 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Style extends Model
 {
     use HasFactory, SoftDeletes;
-
     protected $table = 'styles';
-
-    protected $casts = [
-        'push_response' => 'array',
-        'pushed_to_geoserver' => 'boolean',
+    
+    protected $fillable = [
+        'uuid', 'data_spasial_id', 'name', 'format', 'definition', 
+        'pushed_to_geoserver', 'push_response', 'created_by'
     ];
 
-    public function dataSpasial(): BelongsTo
-    {
-        return $this->belongsTo(DataSpasial::class, 'data_spasial_id')->withDefault();
-    }
+    protected $casts = [
+        'pushed_to_geoserver' => 'boolean',
+        'push_response' => 'array',
+    ];
 
-    public function createdBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by')->withDefault();
-    }
+    public function dataSpasial(): BelongsTo { return $this->belongsTo(DataSpasial::class, 'data_spasial_id')->withDefault(); }
+    public function createdBy(): BelongsTo { return $this->belongsTo(User::class, 'created_by')->withDefault(); }
 }

@@ -19,17 +19,17 @@ return new class extends Migration
             $table->longText('metadata_raw')->nullable(); // XML/JSON full metadata
             $table->string('metadata_format')->nullable(); // ISO19139, STAC, DCAT, etc.
 
-            // core searchable
-            $table->string('title')->nullable();
-            $table->text('description')->nullable();
+            // core searchable (HAPUS REDUNDANSI)
+            // $table->string('title')->nullable(); // Ambil dari data_spasials
+            // $table->text('description')->nullable(); // Ambil dari data_spasials
             $table->string('publisher')->nullable();
             $table->json('tags')->nullable();
 
-            // spatial & temporal
+            // spatial & temporal (HAPUS REDUNDANSI)
             $table->string('spatial_representation')->nullable();
             $table->string('coordinate_system')->nullable();
-            $table->json('spatial_extent')->nullable();
-            $table->json('temporal_extent')->nullable();
+            // $table->json('spatial_extent')->nullable(); // Ambil dari data_spasials (bbox)
+            // $table->json('temporal_extent')->nullable(); // Ambil dari data_spasials
 
             // quality, lineage, constraints
             $table->json('data_quality')->nullable();
@@ -45,7 +45,7 @@ return new class extends Migration
             $table->softDeletes();
 
             $table->index('uuid');
-            $table->index('title');
+            $table->index('publisher'); // Index baru untuk publisher/OPD
         });
     }
 
