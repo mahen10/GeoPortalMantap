@@ -34,5 +34,15 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    
+   'geoserver' => [
+    'url'       => env('GEOSERVER_URL'),
+    'user'      => env('GEOSERVER_USER'),
+    'pass'      => env('GEOSERVER_PASS'),
+    'workspace' => env('GEOSERVER_WORKSPACE'),
+    'datastore' => env('GEOSERVER_DATASTORE'),
+],
+
+
 
 ];

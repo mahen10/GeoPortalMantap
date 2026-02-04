@@ -3,175 +3,140 @@
 @section('title','Pengelolaan Data Spasial')
 
 @section('content')
-
-    <div class="row">
-        <div class="col-12">
-            <div class="page-title-box d-flex align-items-center justify-content-between">
-                <div class="page-title">
-                    <h4 class="mb-0 font-size-18">Pengelolaan Data Spasial</h4>
-                    <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="javascript: void(0);">Geoportal</a></li>
-                        <li class="breadcrumb-item active">Data Spasial</li>
-                    </ol>
-                </div>
-            </div>
-        </div>
-    </div>
-
-
+<p>d<br>p<p>d<br>p<p>d<br>p
 <div class="page-content-wrapper">
- <div class="row">
-    <div class="col-12">
-        <div class="card">
-            <div class="card-body">
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadModal">
-                    <i class="mdi mdi-upload"></i> Unggah Data Spasial Baru
-                </button>
-                <p>
-                <table id="dataSpasialTable" class="table table-bordered table-sm w-100">
-                    <thead>
-                        <tr class="table-light">
-                            <th>#</th>
-                            <th>Judul Data</th>
-                            <th>Produsen</th>
-                            <th>Tipe</th>
-                            <th>KUGI</th>
-                            <th>Status</th>
-                            <th width="150px">Aksi</th>
-                        </tr>
-                    </thead>
-                </table>
-            </div>
+    <div class="card">
+        <div class="card-body">
+
+            <button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#uploadModal">
+                <i class="mdi mdi-upload"></i> Unggah Data Spasial
+            </button>
+
+            <table id="dataSpasialTable" class="table table-bordered w-100">
+                <thead class="table-light">
+                    <tr>
+                        <th>Judul</th>
+                        <th>Format</th>
+                        <th>Ukuran</th>
+                        <th>Status</th>
+                        <th width="120">Preview</th>
+                    </tr>
+                </thead>
+            </table>
+
         </div>
     </div>
-  </div>
 </div>
 
-{{-- Modal Upload --}}
-@include('backend.data_spasial.modal_upload') 
+@include('backend.data_spasial.modal_upload')
+
+{{-- ================= MODAL PREVIEW MAP ================= --}}
+<div class="modal fade" id="mapModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Preview Layer WMS</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="map" style="height:600px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
 
 @endsection
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-{{-- Tambahkan library untuk progress bar (opsional) --}}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.form/4.3.0/jquery.form.min.js"></script> 
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
 
 <script>
-// (FUNGSI TOAST DAN FORMAT ERRORS SAMA SEPERTI YANG ANDA BERIKAN)
-// ...
-const Toast = Swal.mixin({ /* ... */ });
-function toastSuccess(message) { /* ... */ }
-function toastError(message) { /* ... */ }
-function formatErrors(errors) { /* ... */ }
-// ...
+let map;
+let wmsLayer;
 
 $(function () {
 
-    var table = $('#dataSpasialTable').DataTable({
+    // ================= DATATABLE =================
+    let table = $('#dataSpasialTable').DataTable({
         processing: true,
         serverSide: true,
         ajax: "{{ route('backend.data_spasial.datatable') }}",
         columns: [
-            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable:false, searchable:false },
-            { data: 'title', name: 'title' },
-            { data: 'producer_name', name: 'producer_name' },
-            { data: 'type', name: 'type' },
-            { data: 'kugi_name', name: 'kugi_name' },
-            { data: 'status', name: 'status' },
-            { data: 'action', name: 'action', orderable:false, searchable:false }
-        ],
-        language: { url: "{{ asset('backend/datatables/i18n/id.json') }}" }
+            { data: 'title' },
+            { data: 'spatial_format' },
+            {
+                data: 'file_size',
+                render: function(data){
+                    return (data / 1024 / 1024).toFixed(2) + ' MB';
+                }
+            },
+            {
+                data: 'status_publish',
+                render: function(data){
+                    if(data == 0) return '<span class="badge bg-warning">Draft</span>';
+                    if(data == 1) return '<span class="badge bg-info">Terverifikasi</span>';
+                    if(data == 2) return '<span class="badge bg-success">Publish</span>';
+                }
+            },
+            { data: 'preview', orderable:false, searchable:false }
+        ]
     });
 
-
-    // ... (DataTable Initialization) ...
-
-    // Reset on modal close
-    $('#uploadModal').on('hidden.bs.modal', function () {
-        $(this).find('form')[0].reset();
-        $(this).find('.error-area').addClass('d-none').empty();
-        
-        // Sembunyikan semua indikator
-        $('#loadingOverlay').hide();
-        $('#progressBarContainer').hide();
-        $('#progressBar').css('width', '0%').text('0%');
-        
-        // Aktifkan kembali tombol
-        $('#btnUpload').prop('disabled', false).html('<i class="mdi mdi-cloud-upload"></i> Unggah & Analisis');
-        $('#cancelUploadBtn').prop('disabled', false);
-    });
-
-    // UPLOAD FILE & ANALISIS
-    $('#uploadForm').submit(function (e) {
+    // ================= UPLOAD =================
+    $('#uploadForm').submit(function(e){
         e.preventDefault();
-        
-        var form = $(this);
-        var formData = new FormData(form[0]);
-        
-        // Nonaktifkan tombol untuk mencegah double click
-        $('#btnUpload').prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Mengunggah...');
-        $('#cancelUploadBtn').prop('disabled', true);
-        
-        // Tampilkan progress bar (di dalam overlay)
-        $('#loadingOverlay').show(); // Tampilkan overlay di awal
-        $('#progressBarContainer').show();
+
+        let formData = new FormData(this);
 
         $.ajax({
-            url: "{{ route('backend.data_spasial.upload_file') }}",
-            method: "POST",
+            url: "{{ route('backend.data_spasial.store') }}",
+            method: 'POST',
             data: formData,
-            processData: false,
-            contentType: false,
-            timeout: 0, // PENTING: Set timeout ke 0 agar tidak ter-timeout oleh jQuery untuk proses analisis yang lama
-            headers: {
-                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-            },
-            xhr: function() {
-                var xhr = new window.XMLHttpRequest();
-                // FASE 1: Progress Upload
-                xhr.upload.addEventListener("progress", function(evt) {
-                    if (evt.lengthComputable) {
-                        var percentComplete = (evt.loaded / evt.total) * 100;
-                        $('#progressBar').css('width', percentComplete + '%').text(Math.round(percentComplete) + '%');
-                    }
-                }, false);
-                
-                // Setelah upload selesai, progress bar akan mencapai 100%, 
-                // dan proses beralih ke FASE 2: Analisis (Server-Side)
-                xhr.addEventListener("load", function() {
-                    $('#btnUpload').html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menganalisis...');
-                    $('#progressBar').css('width', '100%').text('100% - Menunggu Analisis Server...');
-                    
-                    // Tampilkan pesan analisis yang lebih jelas
-                    $('#loadingOverlay h5').text('Sedang Menganalisis Data...');
-                    $('#loadingOverlay p').show(); // Tampilkan pesan jangan menutup jendela
-                    
-                }, false);
-                return xhr;
-            },
-            success: function (res) {
+            processData:false,
+            contentType:false,
+            success: function(){
                 $('#uploadModal').modal('hide');
-                table.ajax.reload(null, false);
-                toastSuccess(res.message);
+                table.ajax.reload();
             },
-            error: function (xhr) {
-                $('#loadingOverlay').hide();
-                $('#btnUpload').prop('disabled', false).html('<i class="mdi mdi-cloud-upload"></i> Unggah & Analisis');
-                $('#cancelUploadBtn').prop('disabled', false);
-                
-                if (xhr.status === 422) {
-                    $('#uploadModal .error-area').removeClass('d-none').html(formatErrors(xhr.responseJSON.errors));
-                } else if (xhr.statusText === 'timeout') {
-                    toastError('Timeout: Proses analisis terlalu lama atau server sibuk. Cek kembali setting PHP `max_execution_time`.');
-                } else {
-                    toastError('Gagal mengunggah atau menganalisis file.');
-                    console.error(xhr);
-                }
+            error: function(res){
+                alert(res.responseJSON.error);
             }
         });
     });
-   
+
+    // ================= PREVIEW WMS LEAFLET =================
+    $(document).on('click','.btn-preview',function(){
+
+        let wms = $(this).data('wms');
+        let layer = $(this).data('layer');
+
+        $('#mapModal').modal('show');
+
+        setTimeout(() => {
+
+            if (!map) {
+                map = L.map('map').setView([-2,118],5);
+
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')
+                    .addTo(map);
+            }
+
+            if (wmsLayer) {
+                map.removeLayer(wmsLayer);
+            }
+
+            wmsLayer = L.tileLayer.wms(wms, {
+                layers: layer,
+                format: 'image/png',
+                transparent: true
+            }).addTo(map);
+
+        }, 400);
+    });
+
 });
 </script>
+
 @endpush

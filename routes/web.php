@@ -40,6 +40,29 @@ Route::middleware(['auth', 'backend'])
         Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
         Route::get('dashboard', fn() => view('backend.dashboard.index'))->name('dashboard');
 
+
+        Route::middleware('permission:data_spasial.view')->group(function () {
+    Route::get('data_spasial/datatable', [DataSpasialController::class, 'datatable'])->name('data_spasial.datatable');
+    Route::resource('data_spasial', DataSpasialController::class)->except(['create','edit','show','update','destroy']);
+});
+
+
+          Route::middleware('permission:kategori_berita.view')->group(function () {
+            Route::get('kategori_berita/datatable', [KategoriBeritaController::class, 'datatable'])->name('kategori_berita.datatable');
+            Route::resource('kategori_berita', KategoriBeritaController::class)->except(['create','edit']);
+        });
+
+        // Berita (editor/admin)
+        Route::middleware('permission:berita.view')->group(function () {
+            Route::get('berita/datatable', [BeritaController::class, 'datatable'])->name('berita.datatable');
+            Route::resource('berita', BeritaController::class)->except(['create','edit']);
+        });
+
+        // JDIH (editor/admin)
+        Route::middleware('permission:jdih.view')->group(function () {
+            Route::get('jdih/datatable', [JdihController::class, 'datatable'])->name('jdih.datatable');
+            Route::resource('jdih', JdihController::class)->except(['create','edit']);
+        });
         // ============================
         // ADMIN - RBAC
         // ============================
@@ -64,52 +87,24 @@ Route::middleware(['auth', 'backend'])
 
 
 
-// =====================================
-        // MANAJEMEN DATA SPASIAL (INGESTION & WORKFLOW)
+
+            // =====================================
+        // MANAJEMEN DATA SPASIAL (SDI WORKFLOW)
         // =====================================
-        Route::middleware('permission:data_spasial.view')->group(function () {
-            // Khusus: Datatable (Read)
-            Route::get('data_spasial/datatable', [DataSpasialController::class, 'datatable'])->name('data_spasial.datatable');
+        Route::prefix('backend/spasial')->name('backend.spasial.')->group(function () {
+    Route::get('/', [DataSpasialController::class, 'index'])->name('index');
+    Route::get('/create', [DataSpasialController::class, 'create'])->name('create');
+    Route::post('/store', [DataSpasialController::class, 'store'])->name('store');
+    Route::get('/preview/{id}', [DataSpasialController::class, 'preview'])->name('preview');
+});
 
-            // Khusus: Upload File (Create)
-            Route::post('data_spasial/upload-file', [DataSpasialController::class, 'uploadFile'])->name('data_spasial.upload_file');
-            
-            // Resource standar (Index, Show, Store, Update, Destroy)
-            Route::resource('data_spasial', DataSpasialController::class);
-        
-        
-           Route::get('data_spasial/{data_spasial}', [DataSpasialController::class, 'show'])->name('data_spasial.show');
-            
-            // Route Khusus: Menghasilkan GeoJSON untuk Preview Peta OpenLayers
-            Route::get('data_spasial/{data_spasial}/preview', [DataSpasialController::class, 'getLayerPreview'])->name('data_spasial.preview');
-
-            // Resource standar (Index, Store, Update, Destroy)
-            Route::resource('data_spasial', DataSpasialController::class)->except(['show']); // Kecualikan show karena sudah didefinisikan di atas
-        });
-
-
-        // ============================
+                // ============================
         // Kategori Berita (editor/admin)
         // ============================
 
       
 
-        Route::middleware('permission:kategori_berita.view')->group(function () {
-            Route::get('kategori_berita/datatable', [KategoriBeritaController::class, 'datatable'])->name('kategori_berita.datatable');
-            Route::resource('kategori_berita', KategoriBeritaController::class)->except(['create','edit']);
-        });
-
-        // Berita (editor/admin)
-        Route::middleware('permission:berita.view')->group(function () {
-            Route::get('berita/datatable', [BeritaController::class, 'datatable'])->name('berita.datatable');
-            Route::resource('berita', BeritaController::class)->except(['create','edit']);
-        });
-
-        // JDIH (editor/admin)
-        Route::middleware('permission:jdih.view')->group(function () {
-            Route::get('jdih/datatable', [JdihController::class, 'datatable'])->name('jdih.datatable');
-            Route::resource('jdih', JdihController::class)->except(['create','edit']);
-        });
+      
 
         // ============================
         // Data CRUD (produsen/walidata/operator/viewer)

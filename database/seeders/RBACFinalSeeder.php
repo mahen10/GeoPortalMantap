@@ -80,7 +80,7 @@ class RBACFinalSeeder extends Seeder
 
             'produsen-data' => array_merge(
                 ['access_backend'],
-                $this->crud('data'),
+                $this->crud('data_spasial'),
                 $this->crud('metadata'),
                 $this->crud('ogc'),
                 $this->crud('katalog')
@@ -88,36 +88,36 @@ class RBACFinalSeeder extends Seeder
 
             'walidata-pendukung' => [
                 'access_backend',
-                'data.view','metadata.view',
-                'data.verify','metadata.verify'
+                'data_spasial.view','metadata.view',
+                'data_spasial.verify','metadata.verify'
             ],
 
             'walidata' => [
                 'access_backend',
-                'data.view','metadata.view',
-                'data.validate','metadata.validate'
+                'data_spasial.view','metadata.view',
+                'data_spasial.validate','metadata.validate'
             ],
 
             'pimpinan' => [
                 'access_backend',
-                'data.monitor','metadata.monitor'
+                'data_spasial.monitor','metadata.monitor'
             ],
 
             'pembina-data' => [
                 'access_backend',
-                'data.monitor','metadata.monitor'
+                'data_spasial.monitor','metadata.monitor'
             ],
 
             'operator' => [
                 'access_backend',
-                'data.view','data.edit',
+                'data_spasial.view','data_spasial.edit',
                 'metadata.view','metadata.edit',
                 'kategori_berita.view','berita.view','jdih.view'
             ],
 
             'viewer' => [
                 'access_backend',
-                'data.view','metadata.view',
+                'data_spasial.view','metadata.view',
                 'kategori_berita.view','berita.view','jdih.view'
             ],
         ];
