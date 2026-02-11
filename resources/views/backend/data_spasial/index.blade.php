@@ -3,7 +3,11 @@
 @section('title','Pengelolaan Data Spasial')
 
 @section('content')
-<p>d<br>p<p>d<br>p<p>d<br>p
+
+<p>dd<br>dd<p>dd<br>dd
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@latest/ol.css">
+<script src="https://cdn.jsdelivr.net/npm/ol@latest/dist/ol.js"></script>
+
 <div class="page-content-wrapper">
     <div class="card">
         <div class="card-body">
@@ -15,11 +19,12 @@
             <table id="dataSpasialTable" class="table table-bordered w-100">
                 <thead class="table-light">
                     <tr>
+                        <th>No</th>
                         <th>Judul</th>
                         <th>Format</th>
                         <th>Ukuran</th>
                         <th>Status</th>
-                        <th width="120">Preview</th>
+                        <th width="150">Preview</th>
                     </tr>
                 </thead>
             </table>
@@ -28,29 +33,29 @@
     </div>
 </div>
 
-@include('backend.data_spasial.modal_upload')
-
-{{-- ================= MODAL PREVIEW MAP ================= --}}
+{{-- ================= MAP MODAL ================= --}}
 <div class="modal fade" id="mapModal" tabindex="-1">
-    <div class="modal-dialog modal-xl">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Preview Layer WMS</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div id="map" style="height:600px;"></div>
-            </div>
-        </div>
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Preview Spssssasial</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="map" style="width:100%; height:600px;"></div>
+        <div id="infoBox" class="mt-2 p-2 border bg-light"></div>
+      </div>
     </div>
+  </div>
 </div>
+
+
+@include('backend.data_spasial.modal_upload')
 
 @endsection
 
-@push('scripts')
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+@push('scripts')
 
 <script>
 let map;
@@ -64,11 +69,13 @@ $(function () {
         serverSide: true,
         ajax: "{{ route('backend.data_spasial.datatable') }}",
         columns: [
+            { data: 'DT_RowIndex', orderable:false, searchable:false },
             { data: 'title' },
             { data: 'spatial_format' },
             {
                 data: 'file_size',
                 render: function(data){
+                    if (!data) return '-';
                     return (data / 1024 / 1024).toFixed(2) + ' MB';
                 }
             },
@@ -78,63 +85,146 @@ $(function () {
                     if(data == 0) return '<span class="badge bg-warning">Draft</span>';
                     if(data == 1) return '<span class="badge bg-info">Terverifikasi</span>';
                     if(data == 2) return '<span class="badge bg-success">Publish</span>';
+                    return '-';
                 }
             },
             { data: 'preview', orderable:false, searchable:false }
         ]
     });
 
-    // ================= UPLOAD =================
-    $('#uploadForm').submit(function(e){
-        e.preventDefault();
 
-        let formData = new FormData(this);
+      $('#uploadForm').on('submit', function(){
+        setTimeout(function(){
+            $('#uploadModal').modal('hide');
+            table.ajax.reload();
+        }, 1000);
+    });
 
-        $.ajax({
-            url: "{{ route('backend.data_spasial.store') }}",
-            method: 'POST',
-            data: formData,
-            processData:false,
-            contentType:false,
-            success: function(){
-                $('#uploadModal').modal('hide');
-                table.ajax.reload();
-            },
-            error: function(res){
-                alert(res.responseJSON.error);
-            }
+
+   // ================= PREVIEW OPENLAYERS =================
+$(document).on('click','.btn-preview',function(){
+
+    let wmsUrl = $(this).data('wms');
+    let layerName = $(this).data('layer');
+
+    $('#mapModal').modal('show');
+
+    setTimeout(() => {
+
+        if (!map) {
+            map = new ol.Map({
+                target: 'map',
+                layers: [
+                    new ol.layer.Tile({
+                        source: new ol.source.OSM()
+                    })
+                ],
+                view: new ol.View({
+                    center: ol.proj.fromLonLat([118, -2]),
+                    zoom: 5
+                })
+            });
+        }
+
+        // Hapus layer lama
+        if (wmsLayer) {
+            map.removeLayer(wmsLayer);
+        }
+
+        // ===== WMS LAYER =====
+        wmsLayer = new ol.layer.Tile({
+            source: new ol.source.TileWMS({
+                url: wmsUrl,
+                params: {
+                    'LAYERS': layerName,
+                    'TILED': true
+                },
+                serverType: 'geoserver',
+                crossOrigin: 'anonymous'
+            })
         });
-    });
 
-    // ================= PREVIEW WMS LEAFLET =================
-    $(document).on('click','.btn-preview',function(){
+        map.addLayer(wmsLayer);
 
-        let wms = $(this).data('wms');
-        let layer = $(this).data('layer');
+        // ===== AUTO ZOOM KE EXTENT =====
+        fetch(wmsUrl + 
+            '?service=WMS&version=1.1.1&request=GetCapabilities')
+            .then(res => res.text())
+            .then(text => {
 
-        $('#mapModal').modal('show');
+                let parser = new DOMParser();
+                let xml = parser.parseFromString(text, "text/xml");
+                let layers = xml.getElementsByTagName("Layer");
 
-        setTimeout(() => {
+                for (let i = 0; i < layers.length; i++) {
+                    let nameNode = layers[i].getElementsByTagName("Name")[0];
+                    if (nameNode && nameNode.textContent === layerName) {
 
-            if (!map) {
-                map = L.map('map').setView([-2,118],5);
+                        let bbox = layers[i]
+                            .getElementsByTagName("LatLonBoundingBox")[0];
 
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')
-                    .addTo(map);
+                        if (bbox) {
+                            let minx = parseFloat(bbox.getAttribute("minx"));
+                            let miny = parseFloat(bbox.getAttribute("miny"));
+                            let maxx = parseFloat(bbox.getAttribute("maxx"));
+                            let maxy = parseFloat(bbox.getAttribute("maxy"));
+
+                            let extent = ol.proj.transformExtent(
+                                [minx, miny, maxx, maxy],
+                                'EPSG:4326',
+                                'EPSG:3857'
+                            );
+
+                            map.getView().fit(extent, { padding: [50,50,50,50] });
+                        }
+                    }
+                }
+            });
+
+        // ===== GET FEATURE INFO =====
+        map.on('singleclick', function(evt){
+
+            let viewResolution = map.getView().getResolution();
+
+            let url = wmsLayer.getSource().getFeatureInfoUrl(
+                evt.coordinate,
+                viewResolution,
+                'EPSG:3857',
+                {
+                    'INFO_FORMAT': 'application/json'
+                }
+            );
+
+            if (url) {
+                fetch(url)
+                    .then(res => res.json())
+                    .then(data => {
+
+                        if (data.features.length > 0) {
+
+                            let props = data.features[0].properties;
+
+                            let html = "<h6>Atribut:</h6><table class='table table-sm'>";
+                            for (let key in props) {
+                                html += `<tr>
+                                    <td><b>${key}</b></td>
+                                    <td>${props[key]}</td>
+                                </tr>`;
+                            }
+                            html += "</table>";
+
+                            $('#infoBox').html(html);
+                        } else {
+                            $('#infoBox').html("Tidak ada data.");
+                        }
+                    });
             }
 
-            if (wmsLayer) {
-                map.removeLayer(wmsLayer);
-            }
+        });
 
-            wmsLayer = L.tileLayer.wms(wms, {
-                layers: layer,
-                format: 'image/png',
-                transparent: true
-            }).addTo(map);
+    }, 300);
+});
 
-        }, 400);
-    });
 
 });
 </script>

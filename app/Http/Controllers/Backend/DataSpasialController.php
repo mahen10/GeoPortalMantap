@@ -18,7 +18,7 @@ class DataSpasialController extends Controller
         return view('backend.data_spasial.index');
     }
 
-   public function datatable()
+  public function datatable()
 {
     return datatables()
         ->of(DataSpasial::latest())
@@ -26,24 +26,24 @@ class DataSpasialController extends Controller
 
         ->addColumn('preview', function ($r) {
 
-    $wms = config('services.geoserver.url') . '/'
-        . $r->workspace . '/wms';
+            $baseUrl = rtrim(config('services.geoserver.url'), '/');
 
-    // WAJIB ini
-    $layer = $r->workspace . ':' . $r->layer_name;
-
-    return "
-        <button class='btn btn-sm btn-primary btn-preview'
-            data-wms='{$wms}'
-            data-layer='{$layer}'>
-            Preview
-        </button>
-    ";
-})
+            return "
+                <button class='btn btn-sm btn-primary btn-preview'
+                    data-wms='{$baseUrl}/{$r->workspace}/wms'
+                    data-wfs='{$baseUrl}/{$r->workspace}/wfs'
+                    data-layer='{$r->qualified_layer_name}'
+                    data-workspace='{$r->workspace}'
+                    data-table='{$r->layer_name}'>
+                    Preview
+                </button>
+            ";
+        })
 
         ->rawColumns(['preview'])
         ->make(true);
 }
+    
 
     public function store(Request $request)
     {

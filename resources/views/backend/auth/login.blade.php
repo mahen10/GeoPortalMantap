@@ -42,7 +42,7 @@
                     </div>
 
                     <div class="p-3">
-                        <h4 class="text-muted font-size-18 text-center">GEOPOTAL PROVINSI RIAU !</h4>
+                        <h4 class="text-muted font-size-18 text-center">GEOPORTAL --------------------------------- PROVINSI RIAU !</h4>
                         <p class="text-muted text-center">Sign in untuk melanjutkan.</p>
 
                             <form method="POST" action="{{ route('login') }}" class="form-horizontal">
