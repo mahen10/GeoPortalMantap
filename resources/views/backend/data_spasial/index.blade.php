@@ -3,8 +3,8 @@
 @section('title','Pengelolaan Data Spasial')
 
 @section('content')
-
-<p>dd<br>dd<p>dd<br>dd
+<br>dd<p>ddd<br>ddd
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@latest/ol.css">
 <script src="https://cdn.jsdelivr.net/npm/ol@latest/dist/ol.js"></script>
 
@@ -38,7 +38,7 @@
   <div class="modal-dialog modal-xl">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Preview Spssssasial</h5>
+        <h5 class="modal-title">Preview Spasial</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
@@ -49,25 +49,160 @@
   </div>
 </div>
 
-
 @include('backend.data_spasial.modal_upload')
 
 @endsection
 
-
-
-
-
-
-
 @push('scripts')
 <script>
 
+
+
+// =======================================================
+// UPLOAD AJAX + PROGRESS BAR (TIDAK MENGGANGGU MAP)
+// =======================================================
+$('#uploadForm').on('submit', function(e){
+    e.preventDefault();
+
+    let fileInput = $('#uploadFile')[0];
+    let file = fileInput.files[0];
+
+    if(!file){
+        Swal.fire({
+            icon: 'warning',
+            title: 'File belum dipilih',
+            text: 'Silakan pilih file terlebih dahulu.'
+        });
+        return;
+    }
+
+    // ================= VALIDASI FORMAT =================
+    let allowedExt = ['zip','geojson','json','kml','gpkg','tif','tiff'];
+    let fileExt = file.name.split('.').pop().toLowerCase();
+
+    if(!allowedExt.includes(fileExt)){
+        Swal.fire({
+            icon: 'error',
+            title: 'Format tidak didukung',
+            html: `
+                Format yang diperbolehkan:<br><br>
+                <b>ZIP (Shapefile)</b><br>
+                <b>GeoJSON / JSON</b><br>
+                <b>KML</b><br>
+                <b>GPKG</b><br>
+                <b>GeoTIFF (TIF/TIFF)</b>
+            `
+        });
+        return;
+    }
+
+    let formData = new FormData(this);
+
+    $('#uploadBtn').prop('disabled', true);
+    $('#uploadProgressWrapper').removeClass('d-none');
+    $('#uploadProgress')
+        .css('width','0%')
+        .text('0%')
+        .removeClass('bg-success')
+        .addClass('progress-bar-animated');
+
+    $.ajax({
+        xhr: function(){
+            let xhr = new window.XMLHttpRequest();
+            xhr.upload.addEventListener("progress", function(evt){
+                if(evt.lengthComputable){
+                    let percent = Math.round((evt.loaded / evt.total) * 100);
+
+                    $('#uploadProgress')
+                        .css('width', percent + '%')
+                        .text(percent + '%');
+
+                    if(percent === 100){
+                        $('#uploadProgress')
+                            .removeClass('progress-bar-animated')
+                            .addClass('bg-success');
+                    }
+                }
+            }, false);
+            return xhr;
+        },
+        url: $('#uploadForm').attr('action'),
+        type: 'POST',
+        data: formData,
+        contentType: false,
+        processData: false,
+        success: function(response){
+
+            setTimeout(function(){
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Upload Berhasil',
+                    text: 'Data spasial berhasil dipublish ke GeoServer.',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+
+                $('#uploadModal').modal('hide');
+                $('#uploadForm')[0].reset();
+                $('#uploadProgressWrapper').addClass('d-none');
+                $('#uploadBtn').prop('disabled', false);
+
+                $('#dataSpasialTable').DataTable().ajax.reload();
+
+            }, 500);
+        },
+        error: function(xhr){
+
+            let message = 'Terjadi kesalahan saat upload.';
+
+            if(xhr.responseJSON && xhr.responseJSON.message){
+                message = xhr.responseJSON.message;
+            }
+
+            Swal.fire({
+                icon: 'error',
+                title: 'Upload Gagal',
+                text: message
+            });
+
+            $('#uploadBtn').prop('disabled', false);
+            $('#uploadProgressWrapper').addClass('d-none');
+        }
+    });
+});
+
+
+// =======================================================
+// RESET PROGRESS SAAT MODAL DITUTUP
+// =======================================================
+$('#uploadModal').on('hidden.bs.modal', function () {
+
+    $('#uploadForm')[0].reset();
+
+    $('#uploadProgressWrapper').addClass('d-none');
+
+    $('#uploadProgress')
+        .css('width','0%')
+        .text('0%')
+        .removeClass('bg-success')
+        .addClass('progress-bar-animated');
+
+    $('#uploadBtn').prop('disabled', false);
+});
+
+
+
+
+
+
 let map = null;
 let vectorLayer = null;
+let rasterLayer = null;
 let selectedFeature = null;
+let hoverFeature = null;
 
-// ================= LOADING OVERLAY =================
+// ================= LOADING =================
 function showLoading() {
     $('#infoBox').html(`
         <div class="text-center p-3">
@@ -78,8 +213,113 @@ function showLoading() {
 }
 
 function clearInfo() {
-    $('#infoBox').fadeOut(100, function(){
-        $(this).html('').show();
+    $('#infoBox').html('');
+}
+
+// ================= AUTO GEOMETRY STYLE =================
+function getGeometryType(feature) {
+    return feature.getGeometry().getType();
+}
+
+function defaultStyle(feature) {
+
+    let type = getGeometryType(feature);
+
+    if (type === 'Point' || type === 'MultiPoint') {
+        return new ol.style.Style({
+            image: new ol.style.Circle({
+                radius: 6,
+                fill: new ol.style.Fill({ color: '#0066ff' }),
+                stroke: new ol.style.Stroke({ color: '#ffffff', width: 2 })
+            })
+        });
+    }
+
+    if (type === 'LineString' || type === 'MultiLineString') {
+        return new ol.style.Style({
+            stroke: new ol.style.Stroke({
+                color: '#0066ff',
+                width: 3
+            })
+        });
+    }
+
+    return new ol.style.Style({
+        stroke: new ol.style.Stroke({
+            color: '#0066ff',
+            width: 2
+        }),
+        fill: new ol.style.Fill({
+            color: 'rgba(0,102,255,0.2)'
+        })
+    });
+}
+
+function hoverStyle(feature) {
+
+    let type = getGeometryType(feature);
+
+    if (type === 'Point' || type === 'MultiPoint') {
+        return new ol.style.Style({
+            image: new ol.style.Circle({
+                radius: 8,
+                fill: new ol.style.Fill({ color: '#ffaa00' }),
+                stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 })
+            })
+        });
+    }
+
+    if (type === 'LineString' || type === 'MultiLineString') {
+        return new ol.style.Style({
+            stroke: new ol.style.Stroke({
+                color: '#ffaa00',
+                width: 5
+            })
+        });
+    }
+
+    return new ol.style.Style({
+        stroke: new ol.style.Stroke({
+            color: '#ffaa00',
+            width: 3
+        }),
+        fill: new ol.style.Fill({
+            color: 'rgba(255,170,0,0.25)'
+        })
+    });
+}
+
+function highlightStyle(feature) {
+
+    let type = getGeometryType(feature);
+
+    if (type === 'Point' || type === 'MultiPoint') {
+        return new ol.style.Style({
+            image: new ol.style.Circle({
+                radius: 9,
+                fill: new ol.style.Fill({ color: '#ff0000' }),
+                stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 })
+            })
+        });
+    }
+
+    if (type === 'LineString' || type === 'MultiLineString') {
+        return new ol.style.Style({
+            stroke: new ol.style.Stroke({
+                color: '#ff0000',
+                width: 6
+            })
+        });
+    }
+
+    return new ol.style.Style({
+        stroke: new ol.style.Stroke({
+            color: '#ff0000',
+            width: 3
+        }),
+        fill: new ol.style.Fill({
+            color: 'rgba(255,0,0,0.35)'
+        })
     });
 }
 
@@ -88,7 +328,6 @@ $(document).ready(function () {
     // ================= INIT MAP =================
     map = new ol.Map({
         target: 'map',
-        renderer: 'canvas',
         layers: [
             new ol.layer.Tile({
                 source: new ol.source.OSM()
@@ -100,8 +339,14 @@ $(document).ready(function () {
         })
     });
 
+    // Fix modal sizing
+    $('#mapModal').on('shown.bs.modal', function () {
+        map.updateSize();
+        map.render();
+    });
+
     // ================= DATATABLE =================
-    let table = $('#dataSpasialTable').DataTable({
+    $('#dataSpasialTable').DataTable({
         processing: true,
         serverSide: true,
         ajax: "{{ route('backend.data_spasial.datatable') }}",
@@ -129,14 +374,89 @@ $(document).ready(function () {
         ]
     });
 
-    $('#uploadForm').on('submit', function(){
-        setTimeout(function(){
-            $('#uploadModal').modal('hide');
-            table.ajax.reload();
-        }, 1000);
+    // ================= PREVIEW =================
+    $(document).on('click','.btn-preview',function(){
+
+        let wfsUrl = $(this).data('wfs');
+        let wmsUrl = $(this).data('wms');
+        let layerName = $(this).data('layer');
+        let type = $(this).data('type');
+
+        $('#mapModal').modal('show');
+
+        setTimeout(() => {
+
+            map.updateSize();
+            map.render();
+
+            if(vectorLayer){ map.removeLayer(vectorLayer); vectorLayer = null; }
+            if(rasterLayer){ map.removeLayer(rasterLayer); rasterLayer = null; }
+
+            selectedFeature = null;
+            hoverFeature = null;
+            clearInfo();
+
+            if(type === 'vector') {
+
+                showLoading();
+
+                let vectorSource = new ol.source.Vector({
+                    format: new ol.format.GeoJSON(),
+                    url: wfsUrl +
+                        '?service=WFS&version=1.0.0&request=GetFeature' +
+                        '&typeName=' + layerName +
+                        '&outputFormat=application/json'
+                });
+
+                vectorLayer = new ol.layer.Vector({
+                    source: vectorSource,
+                    style: defaultStyle
+                });
+
+                map.addLayer(vectorLayer);
+
+                vectorSource.once('change', function() {
+                    if (vectorSource.getState() === 'ready') {
+                        let extent = vectorSource.getExtent();
+                        if (!ol.extent.isEmpty(extent)) {
+                            map.getView().fit(extent, {
+                                padding: [80,80,80,80],
+                                duration: 600,
+                                maxZoom: 16
+                            });
+                        }
+                        clearInfo();
+                    }
+                });
+            }
+
+            if(type === 'raster') {
+
+                rasterLayer = new ol.layer.Tile({
+                    source: new ol.source.TileWMS({
+                        url: wmsUrl,
+                        params: {
+                            'LAYERS': layerName,
+                            'TILED': true
+                        },
+                        serverType: 'geoserver'
+                    })
+                });
+
+                map.addLayer(rasterLayer);
+                map.getView().setZoom(8);
+
+                $('#infoBox').html(`
+                    <div class="alert alert-info">
+                        Raster layer (tidak memiliki feature klik).
+                    </div>
+                `);
+            }
+
+        }, 300);
     });
 
-    // ================= CLICK FEATURE =================
+    // ================= CLICK =================
     map.on('singleclick', function(evt){
 
         if (!vectorLayer) return;
@@ -158,80 +478,38 @@ $(document).ready(function () {
 
             let html = "<h6>Metadata:</h6><table class='table table-sm'>";
             for (let key in props) {
-                html += `<tr>
-                    <td><b>${key}</b></td>
-                    <td>${props[key]}</td>
-                </tr>`;
+                html += `<tr><td><b>${key}</b></td><td>${props[key]}</td></tr>`;
             }
             html += "</table>";
 
-            $('#infoBox').hide().html(html).fadeIn(200);
-
+            $('#infoBox').html(html);
         } else {
             clearInfo();
         }
     });
 
-    // ================= PREVIEW BUTTON =================
-    $(document).on('click','.btn-preview',function(){
+    // ================= HOVER =================
+    map.on('pointermove', function(evt){
 
-        let wfsUrl = $(this).data('wfs');
-        let layerName = $(this).data('layer');
+        if (!vectorLayer) return;
+        if (evt.dragging) return;
 
-        $('#mapModal').modal('show');
+        let feature = map.forEachFeatureAtPixel(evt.pixel, f => f);
 
-        setTimeout(() => {
+        map.getTargetElement().style.cursor = feature ? 'pointer' : '';
 
-            map.updateSize(); // penting agar modal resize benar
+        if (hoverFeature && hoverFeature !== selectedFeature) {
+            hoverFeature.setStyle(defaultStyle);
+            hoverFeature = null;
+        }
 
-            // Bersihkan layer lama
-            map.getLayers().getArray().slice(1).forEach(layer => {
-                map.removeLayer(layer);
-            });
-
-            selectedFeature = null;
-            showLoading();
-
-            let vectorSource = new ol.source.Vector({
-                format: new ol.format.GeoJSON(),
-                url: wfsUrl +
-                    '?service=WFS&version=1.0.0&request=GetFeature' +
-                    '&typeName=' + layerName +
-                    '&outputFormat=application/json',
-                strategy: ol.loadingstrategy.all
-            });
-
-            vectorLayer = new ol.layer.Vector({
-                source: vectorSource,
-                style: defaultStyle,
-                declutter: true,
-                updateWhileAnimating: false,
-                updateWhileInteracting: false
-            });
-
-            map.addLayer(vectorLayer);
-
-            vectorSource.once('change', function() {
-                if (vectorSource.getState() === 'ready') {
-
-                    clearInfo();
-
-                    let extent = vectorSource.getExtent();
-
-                    if (!ol.extent.isEmpty(extent)) {
-                        map.getView().fit(extent, {
-                            padding: [80,80,80,80],
-                            duration: 600,
-                            maxZoom: 16
-                        });
-                    }
-                }
-            });
-
-        }, 300);
+        if (feature && feature !== selectedFeature) {
+            hoverFeature = feature;
+            feature.setStyle(hoverStyle);
+        }
     });
 
-    // ================= RESET SAAT MODAL DITUTUP =================
+    // ================= RESET =================
     $('#mapModal').on('hidden.bs.modal', function () {
 
         clearInfo();
@@ -241,78 +519,16 @@ $(document).ready(function () {
             selectedFeature = null;
         }
 
-        if (vectorLayer) {
-            map.removeLayer(vectorLayer);
-            vectorLayer = null;
+        if (hoverFeature) {
+            hoverFeature.setStyle(defaultStyle);
+            hoverFeature = null;
         }
+
+        if(vectorLayer){ map.removeLayer(vectorLayer); vectorLayer = null; }
+        if(rasterLayer){ map.removeLayer(rasterLayer); rasterLayer = null; }
+
     });
 
 });
-
-// ================= STYLE DEFAULT =================
-function defaultStyle(feature) {
-    return new ol.style.Style({
-        stroke: new ol.style.Stroke({
-            color: '#0066ff',
-            width: 2
-        }),
-        fill: new ol.style.Fill({
-            color: 'rgba(0,102,255,0.2)'
-        }),
-        image: new ol.style.Circle({
-            radius: 5,
-            fill: new ol.style.Fill({ color: '#0066ff' }),
-            stroke: new ol.style.Stroke({ color: '#ffffff', width: 1 })
-        })
-    });
-}
-
-// ================= STYLE HIGHLIGHT =================
-function highlightStyle(feature) {
-    return new ol.style.Style({
-        stroke: new ol.style.Stroke({
-            color: '#ff0000',
-            width: 3
-        }),
-        fill: new ol.style.Fill({
-            color: 'rgba(255,0,0,0.35)'
-        }),
-        image: new ol.style.Circle({
-            radius: 7,
-            fill: new ol.style.Fill({ color: '#ff0000' }),
-            stroke: new ol.style.Stroke({ color: '#ffffff', width: 2 })
-        })
-    });
-}
-
-$('#mapModal').on('hidden.bs.modal', function () {
-
-    // Hapus metadata
-    $('#infoBox').html('');
-
-    // Reset highlight
-    if (selectedFeature) {
-        selectedFeature.setStyle(defaultStyle);
-        selectedFeature = null;
-    }
-
-    // Hapus layer vector
-    if (vectorLayer) {
-        map.removeLayer(vectorLayer);
-        vectorLayer = null;
-    }
-});
-
-
 </script>
 @endpush
-
-
-
-
-
-
-
-
-
-

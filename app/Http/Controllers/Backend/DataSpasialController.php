@@ -13,55 +13,81 @@ use DB;
 
 class DataSpasialController extends Controller
 {
+
     public function index()
     {
         return view('backend.data_spasial.index');
     }
-public function datatable()
-{
-    return datatables()
-        ->of(DataSpasial::latest())
-        ->addIndexColumn()
-        ->addColumn('preview', function ($r) {
 
-            $baseUrl = rtrim(config('services.geoserver.url'), '/');
-            $bbox = $r->bbox ? htmlspecialchars(json_encode($r->bbox), ENT_QUOTES, 'UTF-8') : '';
+    // ============================================
+    // DATATABLE
+    // ============================================
+    public function datatable()
+    {
+        return datatables()
+            ->of(DataSpasial::latest())
+            ->addIndexColumn()
+            ->addColumn('preview', function ($r) {
 
-            return "
-                <button class='btn btn-sm btn-primary btn-preview'
-                    data-wms='{$baseUrl}/{$r->workspace}/wms'
-                    data-wfs='{$baseUrl}/{$r->workspace}/wfs'
-                    data-layer='{$r->qualified_layer_name}'
-                    data-workspace='{$r->workspace}'
-                    data-table='{$r->layer_name}'
-                    data-bbox='{$bbox}'>
-                    Preview
-                </button>
-            ";
-        })
-        ->rawColumns(['preview'])
-        ->make(true);
-}
+    $baseUrl = rtrim(config('services.geoserver.url'), '/');
 
+    return "
+        <button class='btn btn-sm btn-primary btn-preview'
+            data-wms='{$baseUrl}/{$r->workspace}/wms'
+            data-wfs='{$baseUrl}/{$r->workspace}/wfs'
+            data-layer='{$r->workspace}:{$r->layer_name}'
+            data-type='{$r->type}'>
+            Preview
+        </button>
+    ";
+})
 
+            ->rawColumns(['preview'])
+            ->make(true);
+    }
+
+    // ============================================
+    // STORE (AUTO DETECT FORMAT)
+    // ============================================
     public function store(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:zip'
+            'file' => 'required|file|mimes:zip,geojson,json,kml,gpkg,tif,tiff'
         ]);
 
+        $file = $request->file('file');
+        $ext  = strtolower($file->getClientOriginalExtension());
+
+        if ($ext === 'zip') {
+            return $this->handleShapefile($request); // PROSES LAMA
+        }
+
+        if (in_array($ext, ['geojson','json','kml','gpkg'])) {
+            return $this->handleVectorFile($file, $ext);
+        }
+
+        if (in_array($ext, ['tif','tiff'])) {
+            return $this->handleRasterFile($file);
+        }
+
+        return back()->with('error','Format tidak didukung');
+    }
+
+    // ============================================
+    // HANDLE SHAPEFILE (PROSES LAMA TETAP)
+    // ============================================
+    private function handleShapefile(Request $request)
+    {
         $uuid = Str::uuid();
         $basePath = storage_path("app/spasial/{$uuid}");
         $extractPath = "{$basePath}/extract";
 
         mkdir($extractPath, 0777, true);
 
-        // ================= UPLOAD ZIP =================
         $zipFile = $request->file('file');
         $zipName = $zipFile->getClientOriginalName();
         $zipFile->move($basePath, $zipName);
 
-        // ================= EXTRACT =================
         $zip = new ZipArchive;
         if ($zip->open("{$basePath}/{$zipName}") === TRUE) {
             $zip->extractTo($extractPath);
@@ -70,7 +96,6 @@ public function datatable()
             return back()->with('error', 'Zip tidak bisa dibuka');
         }
 
-        // ================= CARI SHP =================
         $shpFiles = glob($extractPath . '/*.shp');
         if (!$shpFiles) {
             return back()->with('error', 'File SHP tidak ditemukan');
@@ -78,7 +103,6 @@ public function datatable()
 
         $tableName = 'zlayer_' . Str::lower(Str::random(16));
 
-        // ================= OGR2OGR → POSTGIS =================
         $pgUrl = sprintf(
             "postgresql://%s:%s@%s:5432/%s",
             config('database.connections.pgsql.username'),
@@ -94,7 +118,6 @@ public function datatable()
             $extractPath,
             '-nln', $tableName,
             '-nlt', 'PROMOTE_TO_MULTI',
-            '-lco', 'FID=id',
             '-lco', 'SPATIAL_INDEX=GIST',
             '-overwrite'
         ]);
@@ -106,143 +129,117 @@ public function datatable()
             throw new \Exception($process->getErrorOutput());
         }
 
-        // ================= AMBIL METADATA DARI POSTGIS =================
-        // ================= AMBIL NAMA KOLOM GEOMETRY =================
-     // ================= AMBIL NAMA KOLOM GEOMETRY =================
-$geomColumn = DB::selectOne("
-    SELECT f_geometry_column 
-    FROM geometry_columns 
-    WHERE f_table_name = '{$tableName}'
-");
+        $srs = "EPSG:4326";
 
-if (!$geomColumn) {
-    throw new \Exception("Kolom geometry tidak ditemukan.");
-}
-
-$geomField = $geomColumn->f_geometry_column;
-
-// ================= AMBIL GEOM TYPE & SRID =================
-$metaInfo = DB::selectOne("
-    SELECT 
-        GeometryType({$geomField}) as geom_type,
-        ST_SRID({$geomField}) as srid
-    FROM {$tableName}
-    WHERE {$geomField} IS NOT NULL
-    LIMIT 1
-");
-
-// ================= AMBIL BBOX =================
-$extent = DB::selectOne("
-    SELECT ST_Extent({$geomField}) as bbox
-    FROM {$tableName}
-");
-
-$bbox = null;
-
-if ($extent && $extent->bbox) {
-    // format BOX(minx miny,maxx maxy)
-    preg_match('/BOX\\((.*)\\)/', $extent->bbox, $matches);
-    if (isset($matches[1])) {
-        $coords = explode(',', $matches[1]);
-        $min = explode(' ', trim($coords[0]));
-        $max = explode(' ', trim($coords[1]));
-
-        $bbox = [
-            (float) $min[0],
-            (float) $min[1],
-            (float) $max[0],
-            (float) $max[1],
-        ];
-    }
-}
-
-$srid = $metaInfo->srid ?: 4326;
-$srs  = "EPSG:{$srid}";
-
-       // ================= AMBIL NAMA KOLOM GEOMETRY =================
-$geomColumn = DB::selectOne("
-    SELECT f_geometry_column 
-    FROM geometry_columns 
-    WHERE f_table_name = '{$tableName}'
-");
-
-if (!$geomColumn) {
-    throw new \Exception("Kolom geometry tidak ditemukan.");
-}
-
-$geomField = $geomColumn->f_geometry_column;
-
-// ================= AMBIL GEOM TYPE & SRID =================
-$metaInfo = DB::selectOne("
-    SELECT 
-        GeometryType({$geomField}) as geom_type,
-        ST_SRID({$geomField}) as srid
-    FROM {$tableName}
-    WHERE {$geomField} IS NOT NULL
-    LIMIT 1
-");
-
-// ================= AMBIL BBOX =================
-$extent = DB::selectOne("
-    SELECT ST_Extent({$geomField}) as bbox
-    FROM {$tableName}
-");
-
-$bbox = null;
-
-if ($extent && $extent->bbox) {
-    preg_match('/BOX\\((.*)\\)/', $extent->bbox, $matches);
-    if (isset($matches[1])) {
-        $coords = explode(',', $matches[1]);
-        $min = explode(' ', trim($coords[0]));
-        $max = explode(' ', trim($coords[1]));
-
-        $bbox = [
-            (float) $min[0],
-            (float) $min[1],
-            (float) $max[0],
-            (float) $max[1],
-        ];
-    }
-}
-
-$srid = $metaInfo->srid ?: 4326;
-$srs  = "EPSG:{$srid}";
-
-
-        // ================= PUBLISH KE GEOSERVER =================
         $this->publishToGeoServer($tableName, $srs);
 
-        // ================= SIMPAN METADATA =================
+        return $this->saveMetadata($uuid, $zipName, 'vector', 'shp', $tableName, $srs, "{$basePath}/{$zipName}");
+    }
+
+    // ============================================
+    // HANDLE VECTOR NON SHP
+    // ============================================
+    private function handleVectorFile($file, $ext)
+    {
+        $uuid = Str::uuid();
+        $basePath = storage_path("app/spasial/{$uuid}");
+        mkdir($basePath, 0777, true);
+
+        $filename = $file->getClientOriginalName();
+        $file->move($basePath, $filename);
+
+        $tableName = 'zlayer_' . Str::lower(Str::random(16));
+
+        $pgUrl = sprintf(
+            "postgresql://%s:%s@%s:5432/%s",
+            config('database.connections.pgsql.username'),
+            config('database.connections.pgsql.password'),
+            config('database.connections.pgsql.host'),
+            config('database.connections.pgsql.database')
+        );
+
+        $process = new Process([
+            'ogr2ogr',
+            '-f', 'PostgreSQL',
+            $pgUrl,
+            "{$basePath}/{$filename}",
+            '-nln', $tableName,
+            '-nlt', 'PROMOTE_TO_MULTI',
+            '-lco', 'SPATIAL_INDEX=GIST',
+            '-overwrite'
+        ]);
+
+        $process->setTimeout(3600);
+        $process->run();
+
+        if (!$process->isSuccessful()) {
+            throw new \Exception($process->getErrorOutput());
+        }
+
+        $srs = "EPSG:4326";
+
+        $this->publishToGeoServer($tableName, $srs);
+
+        return $this->saveMetadata($uuid, $filename, 'vector', $ext, $tableName, $srs, "{$basePath}/{$filename}");
+    }
+
+    // ============================================
+    // HANDLE RASTER (GEOTIFF)
+    // ============================================
+    private function handleRasterFile($file)
+    {
+        $uuid = Str::uuid();
+        $basePath = storage_path("app/spasial/{$uuid}");
+        mkdir($basePath, 0777, true);
+
+        $filename = $file->getClientOriginalName();
+        $file->move($basePath, $filename);
+
+        $layerName = 'zras_' . Str::lower(Str::random(12));
+
+        $this->publishRasterToGeoServer($layerName, "{$basePath}/{$filename}");
+
+        return $this->saveMetadata($uuid, $filename, 'raster', 'tif', $layerName, null, "{$basePath}/{$filename}");
+    }
+
+    // ============================================
+    // SAVE METADATA
+    // ============================================
+    private function saveMetadata($uuid, $filename, $type, $format, $layerName, $srs, $filePath)
+    {
         $data = DataSpasial::create([
-            'uuid'        => $uuid,
-            'title'       => $zipName,
-            'type'        => 'vector',
-            'spatial_format' => 'shp',
-            'storage_path'=> "spasial/{$uuid}",
-            'workspace'   => config('services.geoserver.workspace'),
-            'datastore'   => config('services.geoserver.datastore'),
-            'layer_name'  => $tableName,
-           'geom_type'   => $metaInfo->geom_type ?? null,
-            'srs'         => $srs,
-            'bbox'        => $bbox,
-            'file_size'   => filesize("{$basePath}/{$zipName}"),
-            'created_by'  => auth()->id(),
+            'uuid' => $uuid,
+            'title' => $filename,
+            'type' => $type,
+            'spatial_format' => $format,
+            'storage_path' => "spasial/{$uuid}",
+            'workspace' => config('services.geoserver.workspace'),
+            'datastore' => config('services.geoserver.datastore'),
+            'layer_name' => $layerName,
+            'srs' => $srs,
+            'file_size' => filesize($filePath),
+            'created_by' => auth()->id(),
         ]);
 
         SpatialFile::create([
             'data_spasial_id' => $data->id,
-            'filename' => $zipName,
-            'path' => "spasial/{$uuid}/{$zipName}",
-            'mime_type' => 'application/zip',
-            'extension' => 'zip',
-            'size' => filesize("{$basePath}/{$zipName}")
+            'filename' => $filename,
+            'path' => "spasial/{$uuid}/{$filename}",
+            'mime_type' => mime_content_type($filePath),
+            'extension' => pathinfo($filename, PATHINFO_EXTENSION),
+            'size' => filesize($filePath)
         ]);
 
-        return back()->with('success', 'Upload, PostGIS, dan GeoServer publish berhasil');
+        return response()->json([
+    'status' => 'success',
+    'message' => 'Data berhasil dipublish'
+]);
+
     }
 
-    // ================= GEO SERVER REST =================
+    // ============================================
+    // PUBLISH VECTOR
+    // ============================================
     private function publishToGeoServer($tableName, $srs)
     {
         $workspace = config('services.geoserver.workspace');
@@ -266,25 +263,36 @@ $srs  = "EPSG:{$srid}";
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $xml);
 
-        $response = curl_exec($ch);
-        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_exec($ch);
         curl_close($ch);
+    }
 
-        if ($code != 201) {
-            \Log::error("GeoServer publish gagal: " . $response);
-            throw new \Exception("GeoServer publish gagal");
-        }
+    // ============================================
+    // PUBLISH RASTER
+    // ============================================
+    private function publishRasterToGeoServer($layerName, $filePath)
+    {
+        $workspace = config('services.geoserver.workspace');
+        $geoserver = rtrim(config('services.geoserver.url'), '/');
 
-        // ===== FORCE RECALCULATE BBOX =====
-        $bboxUrl = "{$geoserver}/rest/workspaces/{$workspace}/datastores/{$datastore}/featuretypes/{$tableName}.xml?recalculate=nativebbox,latlonbbox";
+        $url = "{$geoserver}/rest/workspaces/{$workspace}/coveragestores";
 
-        $ch = curl_init($bboxUrl);
+        $xml = "
+        <coverageStore>
+            <name>{$layerName}</name>
+            <type>GeoTIFF</type>
+            <enabled>true</enabled>
+            <url>file:{$filePath}</url>
+        </coverageStore>";
+
+        $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_USERPWD,
             config('services.geoserver.user') . ':' . config('services.geoserver.pass'));
-        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "PUT");
         curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: text/xml']);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, "<featureType><enabled>true</enabled></featureType>");
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $xml);
+
         curl_exec($ch);
         curl_close($ch);
     }
