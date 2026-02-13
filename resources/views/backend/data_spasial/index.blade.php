@@ -55,13 +55,50 @@
 @endsection
 
 
+
+
+
+
+
 @push('scripts')
-
 <script>
-let map;
-let wmsLayer;
 
-$(function () {
+let map = null;
+let vectorLayer = null;
+let selectedFeature = null;
+
+// ================= LOADING OVERLAY =================
+function showLoading() {
+    $('#infoBox').html(`
+        <div class="text-center p-3">
+            <div class="spinner-border text-primary"></div>
+            <div class="mt-2">Memuat data spasial...</div>
+        </div>
+    `);
+}
+
+function clearInfo() {
+    $('#infoBox').fadeOut(100, function(){
+        $(this).html('').show();
+    });
+}
+
+$(document).ready(function () {
+
+    // ================= INIT MAP =================
+    map = new ol.Map({
+        target: 'map',
+        renderer: 'canvas',
+        layers: [
+            new ol.layer.Tile({
+                source: new ol.source.OSM()
+            })
+        ],
+        view: new ol.View({
+            center: ol.proj.fromLonLat([118, -2]),
+            zoom: 5
+        })
+    });
 
     // ================= DATATABLE =================
     let table = $('#dataSpasialTable').DataTable({
@@ -92,141 +129,190 @@ $(function () {
         ]
     });
 
-
-      $('#uploadForm').on('submit', function(){
+    $('#uploadForm').on('submit', function(){
         setTimeout(function(){
             $('#uploadModal').modal('hide');
             table.ajax.reload();
         }, 1000);
     });
 
+    // ================= CLICK FEATURE =================
+    map.on('singleclick', function(evt){
 
-   // ================= PREVIEW OPENLAYERS =================
-$(document).on('click','.btn-preview',function(){
+        if (!vectorLayer) return;
 
-    let wmsUrl = $(this).data('wms');
-    let layerName = $(this).data('layer');
+        let feature = map.forEachFeatureAtPixel(evt.pixel, f => f);
 
-    $('#mapModal').modal('show');
+        if (selectedFeature) {
+            selectedFeature.setStyle(defaultStyle);
+            selectedFeature = null;
+        }
 
-    setTimeout(() => {
+        if (feature) {
 
-        if (!map) {
-            map = new ol.Map({
-                target: 'map',
-                layers: [
-                    new ol.layer.Tile({
-                        source: new ol.source.OSM()
-                    })
-                ],
-                view: new ol.View({
-                    center: ol.proj.fromLonLat([118, -2]),
-                    zoom: 5
-                })
+            selectedFeature = feature;
+            feature.setStyle(highlightStyle);
+
+            let props = feature.getProperties();
+            delete props.geometry;
+
+            let html = "<h6>Metadata:</h6><table class='table table-sm'>";
+            for (let key in props) {
+                html += `<tr>
+                    <td><b>${key}</b></td>
+                    <td>${props[key]}</td>
+                </tr>`;
+            }
+            html += "</table>";
+
+            $('#infoBox').hide().html(html).fadeIn(200);
+
+        } else {
+            clearInfo();
+        }
+    });
+
+    // ================= PREVIEW BUTTON =================
+    $(document).on('click','.btn-preview',function(){
+
+        let wfsUrl = $(this).data('wfs');
+        let layerName = $(this).data('layer');
+
+        $('#mapModal').modal('show');
+
+        setTimeout(() => {
+
+            map.updateSize(); // penting agar modal resize benar
+
+            // Bersihkan layer lama
+            map.getLayers().getArray().slice(1).forEach(layer => {
+                map.removeLayer(layer);
             });
-        }
 
-        // Hapus layer lama
-        if (wmsLayer) {
-            map.removeLayer(wmsLayer);
-        }
+            selectedFeature = null;
+            showLoading();
 
-        // ===== WMS LAYER =====
-        wmsLayer = new ol.layer.Tile({
-            source: new ol.source.TileWMS({
-                url: wmsUrl,
-                params: {
-                    'LAYERS': layerName,
-                    'TILED': true
-                },
-                serverType: 'geoserver',
-                crossOrigin: 'anonymous'
-            })
-        });
+            let vectorSource = new ol.source.Vector({
+                format: new ol.format.GeoJSON(),
+                url: wfsUrl +
+                    '?service=WFS&version=1.0.0&request=GetFeature' +
+                    '&typeName=' + layerName +
+                    '&outputFormat=application/json',
+                strategy: ol.loadingstrategy.all
+            });
 
-        map.addLayer(wmsLayer);
+            vectorLayer = new ol.layer.Vector({
+                source: vectorSource,
+                style: defaultStyle,
+                declutter: true,
+                updateWhileAnimating: false,
+                updateWhileInteracting: false
+            });
 
-        // ===== AUTO ZOOM KE EXTENT =====
-        fetch(wmsUrl + 
-            '?service=WMS&version=1.1.1&request=GetCapabilities')
-            .then(res => res.text())
-            .then(text => {
+            map.addLayer(vectorLayer);
 
-                let parser = new DOMParser();
-                let xml = parser.parseFromString(text, "text/xml");
-                let layers = xml.getElementsByTagName("Layer");
+            vectorSource.once('change', function() {
+                if (vectorSource.getState() === 'ready') {
 
-                for (let i = 0; i < layers.length; i++) {
-                    let nameNode = layers[i].getElementsByTagName("Name")[0];
-                    if (nameNode && nameNode.textContent === layerName) {
+                    clearInfo();
 
-                        let bbox = layers[i]
-                            .getElementsByTagName("LatLonBoundingBox")[0];
+                    let extent = vectorSource.getExtent();
 
-                        if (bbox) {
-                            let minx = parseFloat(bbox.getAttribute("minx"));
-                            let miny = parseFloat(bbox.getAttribute("miny"));
-                            let maxx = parseFloat(bbox.getAttribute("maxx"));
-                            let maxy = parseFloat(bbox.getAttribute("maxy"));
-
-                            let extent = ol.proj.transformExtent(
-                                [minx, miny, maxx, maxy],
-                                'EPSG:4326',
-                                'EPSG:3857'
-                            );
-
-                            map.getView().fit(extent, { padding: [50,50,50,50] });
-                        }
+                    if (!ol.extent.isEmpty(extent)) {
+                        map.getView().fit(extent, {
+                            padding: [80,80,80,80],
+                            duration: 600,
+                            maxZoom: 16
+                        });
                     }
                 }
             });
 
-        // ===== GET FEATURE INFO =====
-        map.on('singleclick', function(evt){
+        }, 300);
+    });
 
-            let viewResolution = map.getView().getResolution();
+    // ================= RESET SAAT MODAL DITUTUP =================
+    $('#mapModal').on('hidden.bs.modal', function () {
 
-            let url = wmsLayer.getSource().getFeatureInfoUrl(
-                evt.coordinate,
-                viewResolution,
-                'EPSG:3857',
-                {
-                    'INFO_FORMAT': 'application/json'
-                }
-            );
+        clearInfo();
 
-            if (url) {
-                fetch(url)
-                    .then(res => res.json())
-                    .then(data => {
+        if (selectedFeature) {
+            selectedFeature.setStyle(defaultStyle);
+            selectedFeature = null;
+        }
 
-                        if (data.features.length > 0) {
+        if (vectorLayer) {
+            map.removeLayer(vectorLayer);
+            vectorLayer = null;
+        }
+    });
 
-                            let props = data.features[0].properties;
+});
 
-                            let html = "<h6>Atribut:</h6><table class='table table-sm'>";
-                            for (let key in props) {
-                                html += `<tr>
-                                    <td><b>${key}</b></td>
-                                    <td>${props[key]}</td>
-                                </tr>`;
-                            }
-                            html += "</table>";
+// ================= STYLE DEFAULT =================
+function defaultStyle(feature) {
+    return new ol.style.Style({
+        stroke: new ol.style.Stroke({
+            color: '#0066ff',
+            width: 2
+        }),
+        fill: new ol.style.Fill({
+            color: 'rgba(0,102,255,0.2)'
+        }),
+        image: new ol.style.Circle({
+            radius: 5,
+            fill: new ol.style.Fill({ color: '#0066ff' }),
+            stroke: new ol.style.Stroke({ color: '#ffffff', width: 1 })
+        })
+    });
+}
 
-                            $('#infoBox').html(html);
-                        } else {
-                            $('#infoBox').html("Tidak ada data.");
-                        }
-                    });
-            }
+// ================= STYLE HIGHLIGHT =================
+function highlightStyle(feature) {
+    return new ol.style.Style({
+        stroke: new ol.style.Stroke({
+            color: '#ff0000',
+            width: 3
+        }),
+        fill: new ol.style.Fill({
+            color: 'rgba(255,0,0,0.35)'
+        }),
+        image: new ol.style.Circle({
+            radius: 7,
+            fill: new ol.style.Fill({ color: '#ff0000' }),
+            stroke: new ol.style.Stroke({ color: '#ffffff', width: 2 })
+        })
+    });
+}
 
-        });
+$('#mapModal').on('hidden.bs.modal', function () {
 
-    }, 300);
+    // Hapus metadata
+    $('#infoBox').html('');
+
+    // Reset highlight
+    if (selectedFeature) {
+        selectedFeature.setStyle(defaultStyle);
+        selectedFeature = null;
+    }
+
+    // Hapus layer vector
+    if (vectorLayer) {
+        map.removeLayer(vectorLayer);
+        vectorLayer = null;
+    }
 });
 
 
-});
 </script>
-
 @endpush
+
+
+
+
+
+
+
+
+
+
