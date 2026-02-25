@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Opd;
 
 class User extends Authenticatable
 {
@@ -22,6 +24,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'opd_id',
     ];
 
     /**
@@ -59,5 +62,18 @@ class User extends Authenticatable
     public function createdData(): HasMany
     {
         return $this->hasMany(DataSpasial::class, 'created_by');
+    }
+
+    
+    public function opd(): BelongsTo
+    {
+        return $this->belongsTo(Opd::class);
+    }
+
+        public function hasGlobalAccess(): bool
+    {
+        return $this->roles()
+            ->where('is_global_access', true)
+            ->exists();
     }
 }

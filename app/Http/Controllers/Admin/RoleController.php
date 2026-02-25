@@ -39,6 +39,12 @@ class RoleController extends Controller
 
     return DataTables::of($query)
         ->addIndexColumn() // <--- Tambahkan ini untuk nomor urut
+        ->addColumn('access_type', function ($r) {
+            if ($r->is_global_access) {
+                return '<span class="badge bg-success">Global</span>';
+            }
+            return '<span class="badge bg-primary">OPD</span>';
+        })
         ->filterColumn('permissions_count', function($query, $keyword) {
             // contoh: cari role yang punya permission dengan nama mengandung keyword
             $query->whereHas('permissions', function($q) use ($keyword) {
@@ -60,28 +66,33 @@ class RoleController extends Controller
                 </div>
             ';
         })
-        ->rawColumns(['action'])
+        ->rawColumns(['action','access_type'])
         ->make(true);
 }
 
 
     public function store(Request $request)
-    {
-        $request->validate([
-            'name' => ['required','string','max:50','unique:roles,name'],
-            'permissions' => 'nullable|array',
-            'permissions.*' => 'exists:permissions,name'
-        ]);
+{
+    $request->validate([
+        'name' => ['required','string','max:50','unique:roles,name'],
+        'permissions' => 'nullable|array',
+        'permissions.*' => 'exists:permissions,name',
+        'is_global_access' => 'nullable|boolean'
+    ]);
 
-        $role = Role::create(['name' => $request->name]);
+    $role = Role::create([
+        'name' => $request->name,
+        'is_global_access' => $request->boolean('is_global_access')
+    ]);
 
-            if ($request->has('permissions')) {
-            $role->syncPermissions(Permission::whereIn('name', $request->permissions)->get());
-
-        }
-
-        return response()->json(['message' => 'Role berhasil dibuat']);
+    if ($request->has('permissions')) {
+        $role->syncPermissions(
+            Permission::whereIn('name', $request->permissions)->get()
+        );
     }
+
+    return response()->json(['message' => 'Role berhasil dibuat']);
+}
 
     public function show($id)
     {
@@ -89,23 +100,28 @@ class RoleController extends Controller
         return response()->json($role);
     }
 
-    public function update(Request $request, $id)
-    {
-        $role = Role::findOrFail($id);
+   public function update(Request $request, $id)
+{
+    $role = Role::findOrFail($id);
 
-        $request->validate([
-            'name' => ['required','string','max:50', Rule::unique('roles','name')->ignore($role->id)],
-            'permissions' => 'nullable|array',
-            'permissions.*' => 'exists:permissions,name'
-        ]);
+    $request->validate([
+        'name' => ['required','string','max:50', Rule::unique('roles','name')->ignore($role->id)],
+        'permissions' => 'nullable|array',
+        'permissions.*' => 'exists:permissions,name',
+        'is_global_access' => 'nullable|boolean'
+    ]);
 
-        $role->update(['name' => $request->name]);
-        $role->syncPermissions(
+    $role->update([
+        'name' => $request->name,
+        'is_global_access' => $request->boolean('is_global_access')
+    ]);
+
+    $role->syncPermissions(
         Permission::whereIn('name', $request->permissions ?? [])->get()
     );
 
-        return response()->json(['message' => 'Role berhasil diperbarui']);
-    }
+    return response()->json(['message' => 'Role berhasil diperbarui']);
+}
 
     public function destroy($id)
     {

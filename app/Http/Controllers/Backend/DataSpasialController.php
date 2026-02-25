@@ -51,26 +51,43 @@ class DataSpasialController extends Controller
     // ============================================
     public function store(Request $request)
     {
-        $request->validate([
-            'file' => 'required|file|mimes:zip,geojson,json,kml,gpkg,tif,tiff'
-        ]);
+        try {
 
-        $file = $request->file('file');
-        $ext  = strtolower($file->getClientOriginalExtension());
+            $request->validate([
+                'file' => 'required|file|max:512000' // max 500MB
+            ]);
 
-        if ($ext === 'zip') {
-            return $this->handleShapefile($request); // PROSES LAMA
+            $file = $request->file('file');
+            $ext  = strtolower($file->getClientOriginalExtension());
+
+            $allowed = ['zip','geojson','json','kml','gpkg','tif','tiff'];
+
+            if (!in_array($ext, $allowed)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Format file tidak didukung'
+                ], 422);
+            }
+
+            if ($ext === 'zip') {
+                return $this->handleShapefile($request);
+            }
+
+            if (in_array($ext, ['geojson','json','kml','gpkg'])) {
+                return $this->handleVectorFile($file, $ext);
+            }
+
+            if (in_array($ext, ['tif','tiff'])) {
+                return $this->handleRasterFile($file);
+            }
+
+        } catch (Exception $e) {
+
+            return response()->json([
+                'status' => 'error',
+                'message' => $e->getMessage()
+            ], 500);
         }
-
-        if (in_array($ext, ['geojson','json','kml','gpkg'])) {
-            return $this->handleVectorFile($file, $ext);
-        }
-
-        if (in_array($ext, ['tif','tiff'])) {
-            return $this->handleRasterFile($file);
-        }
-
-        return back()->with('error','Format tidak didukung');
     }
 
     // ============================================

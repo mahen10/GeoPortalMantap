@@ -15,7 +15,15 @@
             <label>Nama Role</label>
             <input name="name" class="form-control" />
           </div>
-
+        <div class=" mb-3">
+            <input  type="checkbox" 
+                  name="is_global_access" 
+                  value="1" 
+                  id="is_global_access">
+            <label class="form-check-label" for="is_global_access">
+                Role ini bisa akses semua OPD (Global Access)
+            </label>
+        </div>
           <div class="mb-3">
             <label class="d-block">Pilih Permission</label>
 
@@ -37,6 +45,8 @@
 
           </div>
 
+
+         
         </div>
         
           <div class="modal-footer">
@@ -72,6 +82,17 @@
             <input id="edit_role_name" name="name" class="form-control" />
           </div>
 
+            <div class=" mb-3">
+                        <input class=""
+                               type="checkbox"
+                               name="is_global_access"
+                               value="1"
+                               id="edit_is_global">
+                        <label class="form-check-label" for="edit_is_global">
+                            Role ini bisa akses semua OPD (Global Access)
+                        </label>
+                    </div>
+
           <div class="mb-3">
             <label class="d-block">Pilih Permission</label>
 
@@ -93,6 +114,8 @@
 
           </div>
 
+
+          
         </div>
        
           <div class="modal-footer">

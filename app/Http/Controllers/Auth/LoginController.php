@@ -14,11 +14,21 @@ class LoginController extends Controller
     /**
      * Tampilkan form login. (Menggunakan lokasi view yang baru)
      */
-    public function create(): View
-    {
-        // View [backend.auth.login] menunjuk ke resources/views/backend/auth/login.blade.php
-        return view('backend.auth.login'); 
+    public function create(): View|RedirectResponse
+{
+    if (Auth::check()) {
+
+        $user = Auth::user();
+
+        if ($user->can('access_backend')) {
+            return redirect()->route('backend.dashboard');
+        }
+
+        return redirect()->route('home');
     }
+
+    return view('backend.auth.login');
+}
 
     /**
      * Handle percobaan autentikasi dan pengalihan RBAC.

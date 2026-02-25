@@ -22,7 +22,8 @@ class DataSpasial extends Model
         'is_published', 'status_verifikasi', 'status_validasi', 'status_publish',
         'source_uuid', 'temporal_extent',
         'workspace', 'datastore', 'layer_name',
-        'created_by', 'updated_by', 'published_at',
+        'created_by', 'updated_by', 'published_at','opd_id',
+
     ];
 
     protected $casts = [
@@ -44,6 +45,32 @@ class DataSpasial extends Model
     public function history(): HasMany { return $this->hasMany(DataSpasialHistory::class, 'data_spasial_id'); }
     public function metadata(): HasOne { return $this->hasOne(Metadata::class, 'data_spasial_id'); }
 
+        public function scopeByOpdAccess($query)
+    {
+        $user = auth()->user();
+
+        if ($user->hasGlobalAccess()) {
+            return $query;
+        }
+
+        return $query->where('opd_id', $user->opd_id);
+    }
+
+    public function opd(): BelongsTo
+    {
+        return $this->belongsTo(Opd::class);
+    }
+
+        public function metadataRecords()
+    {
+        return $this->hasMany(MetadataRecord::class);
+    }
+
+    public function currentMetadata()
+    {
+        return $this->hasOne(MetadataRecord::class)
+            ->where('is_current', true);
+    }
     // ================= ACCESSOR WMS =================
     public function getQualifiedLayerNameAttribute(): ?string
     {

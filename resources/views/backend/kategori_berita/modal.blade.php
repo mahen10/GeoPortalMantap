@@ -5,7 +5,8 @@
       @csrf
       <div class="modal-header">
         <h5 class="modal-title">Tambah Kategori</h5>
-        <button class="btn-close" data-bs-dismiss="modal"></button>
+       <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+
       </div>
       <div class="modal-body">
         <div class="alert alert-danger d-none error-area"></div>
@@ -42,7 +43,8 @@
       <input type="hidden" id="edit_id" name="id" />
       <div class="modal-header">
         <h5 class="modal-title">Edit Kategori</h5>
-        <button class="btn-close" data-bs-dismiss="modal"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+
       </div>
       <div class="modal-body">
         <div class="alert alert-danger d-none error-area"></div>

@@ -14,9 +14,14 @@ class DataUsageLog extends Model
 
     protected $fillable = [
         'data_spasial_id', 'user_id', 'action', 'ip_address', 
-        'user_agent', 'notes', 'created_at'
+        'user_agent', 'notes', 'created_at','opd_id',
     ];
 
     public function dataSpasial(): BelongsTo { return $this->belongsTo(DataSpasial::class, 'data_spasial_id')->withDefault(); }
     public function user(): BelongsTo { return $this->belongsTo(User::class, 'user_id')->withDefault(); }
+    public function opd(): BelongsTo
+{
+    return $this->belongsTo(Opd::class);
 }
+
+    }

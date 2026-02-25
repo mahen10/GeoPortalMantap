@@ -27,36 +27,162 @@
 </div>
 
 <div class="page-content-wrapper">
- <div class="row">
-    <div class="col-12">
-       <div class="card">
-            <div class="card-body">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
 
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
-                    <i class="mdi mdi-plus"></i> Tambah Pengguna 
-                </button>
-                <p>
-                <table id="userTable" class="table table-bordered table-sm dt-responsive nowrap mt-3" width="100%">
-                    <thead class="table-light">
-                        <tr>
-                            <th>No</th>
-                            <th>Nama</th>
-                            <th>Email</th>
-                            <th>Role</th>
-                            <th width="150px">Aksi</th>
-                        </tr>
-                    </thead>
-                </table>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+                        <i class="mdi mdi-plus"></i> Tambah Pengguna
+                    </button>
 
+                    <table id="userTable" class="table table-bordered table-sm dt-responsive nowrap mt-3" width="100%">
+                        <thead class="table-light">
+                            <tr>
+                                <th width="50">No</th>
+                                <th>Nama</th>
+                                <th>Email</th>
+                                <th>OPD</th>
+                                <th>Role</th>
+                                <th width="160">Aksi</th>
+                            </tr>
+                        </thead>
+                    </table>
+
+                </div>
             </div>
         </div>
     </div>
- </div>
 </div>
 
-@include('backend.users.modal')
+
+{{-- ================= MODAL TAMBAH ================= --}}
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="addUserForm">
+                @csrf
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Tambah Pengguna</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="alert alert-danger d-none error-area"></div>
+
+                    <div class="mb-3">
+                        <label>Nama</label>
+                        <input type="text" name="name" class="form-control">
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Email</label>
+                        <input type="email" name="email" class="form-control">
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Password</label>
+                        <input type="password" name="password" class="form-control">
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Role</label>
+                        <select name="role" class="form-control">
+                            <option value="">-- Pilih Role --</option>
+                            @foreach($roles as $role)
+                                <option value="{{ $role->name }}">{{ $role->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>OPD</label>
+                        <select name="opd_id" class="form-control">
+                            <option value="">-- Pilih OPD --</option>
+                            @foreach($opds as $opd)
+                                <option value="{{ $opd->id }}">{{ $opd->nama_opd }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan</button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
+
+
+{{-- ================= MODAL EDIT ================= --}}
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="editUserForm">
+                @csrf
+                @method('PUT')
+
+                <input type="hidden" id="edit_id">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Pengguna</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="alert alert-danger d-none error-area"></div>
+
+                    <div class="mb-3">
+                        <label>Nama</label>
+                        <input type="text" name="name" id="edit_name" class="form-control">
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Email</label>
+                        <input type="email" name="email" id="edit_email" class="form-control">
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Role</label>
+                        <select name="role" id="edit_role" class="form-control">
+                            <option value="">-- Pilih Role --</option>
+                            @foreach($roles as $role)
+                                <option value="{{ $role->name }}">{{ $role->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>OPD</label>
+                        <select name="opd_id" id="edit_opd_id" class="form-control">
+                            <option value="">-- Pilih OPD --</option>
+                            @foreach($opds as $opd)
+                                <option value="{{ $opd->id }}">{{ $opd->nama_opd }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning">Update</button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
 
 @endsection
+
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -84,40 +210,32 @@ $(function () {
             { data: 'no', orderable: false, searchable: false },
             { data: 'name' },
             { data: 'email' },
+            { data: 'opd' },
             { data: 'role', orderable: false, searchable: false },
             { data: 'action', orderable: false, searchable: false }
         ],
         language: { url: "{{ asset('backend/datatables/i18n/id.json') }}" }
     });
 
-    // ADD USER
+
+    // STORE
     $('#addUserForm').submit(function(e){
         e.preventDefault();
 
-        $.ajax({
-            url: "{{ route('backend.users.store') }}",
-            method:"POST",
-            data: $(this).serialize(),
-
-            success: function(){
-                $('#addModal').modal('hide');
-                table.ajax.reload();
-                toastSuccess('User berhasil ditambahkan');
-            },
-
-            error: function(xhr){
-                if (xhr.status === 422) {
-                    $('#addModal .error-area')
-                        .removeClass('d-none')
-                        .html(formatErrors(xhr.responseJSON.errors));
-                } else {
-                    toastError('Terjadi kesalahan');
-                }
-            }
+        $.post("{{ route('backend.users.store') }}", $(this).serialize())
+        .done(function(){
+            $('#addModal').modal('hide');
+            table.ajax.reload();
+            toastSuccess('User berhasil ditambahkan');
+            $('#addUserForm')[0].reset();
+        })
+        .fail(function(xhr){
+            toastError('Terjadi kesalahan');
         });
     });
 
-    // EDIT - show data
+
+    // SHOW EDIT
     $(document).on('click','.editBtn',function(){
         let id = $(this).data('id');
 
@@ -126,8 +244,9 @@ $(function () {
             $('#edit_id').val(res.id);
             $('#edit_name').val(res.name);
             $('#edit_email').val(res.email);
+            $('#edit_opd_id').val(res.opd_id);
 
-            if (res.roles.length > 0) {
+            if(res.roles.length > 0){
                 $('#edit_role').val(res.roles[0].name);
             }
 
@@ -135,32 +254,27 @@ $(function () {
         });
     });
 
-    // UPDATE user
+
+    // UPDATE
     $('#editUserForm').submit(function(e){
         e.preventDefault();
-
         let id = $('#edit_id').val();
 
         $.ajax({
             url: "{{ url('backend/users') }}/" + id,
-            method: "PUT",
+            type: "PUT",
             data: $(this).serialize(),
-
             success: function(){
                 $('#editModal').modal('hide');
                 table.ajax.reload();
                 toastSuccess('User berhasil diperbarui');
             },
-
-            error: function(xhr){
-                if (xhr.status === 422) {
-                    $('#editModal .error-area')
-                        .removeClass('d-none')
-                        .html(formatErrors(xhr.responseJSON.errors));
-                } else { toastError('Gagal memperbarui user'); }
+            error: function(){
+                toastError('Gagal update');
             }
         });
     });
+
 
     // DELETE
     $(document).on('click','.deleteBtn',function(){
@@ -169,37 +283,25 @@ $(function () {
 
         Swal.fire({
             title: "Hapus User?",
-            text: "Data tidak bisa dikembalikan!",
             icon: "warning",
             showCancelButton: true,
-            confirmButtonColor: "#e3342f",
-            confirmButtonText: "Ya, hapus"
+            confirmButtonText: "Ya, hapus",
+            confirmButtonColor: "#e3342f"
         }).then(result=>{
             if(result.isConfirmed){
-
                 $.ajax({
                     url: "{{ url('backend/users') }}/" + id,
-                    method: "DELETE",
-                    data: { _token:"{{ csrf_token() }}" },
-
+                    type: "DELETE",
+                    data: { _token: "{{ csrf_token() }}" },
                     success: function(){
                         table.ajax.reload();
                         toastSuccess('User dihapus');
-                    },
-                    error: ()=>toastError('Gagal menghapus user')
+                    }
                 });
             }
         });
     });
 
 });
-
-function formatErrors(errors){
-    let html="<ul>";
-    $.each(errors,(k,v)=> html+="<li>"+v[0]+"</li>");
-    html+="</ul>";
-    return html;
-}
-
 </script>
 @endpush

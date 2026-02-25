@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
+use App\Models\Opd; // ← TAMBAHKAN INI
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Hash;
 use Yajra\DataTables\Facades\DataTables;
@@ -14,12 +15,13 @@ class UserController extends Controller
     public function index()
     {
         $roles = Role::all();
-        return view('backend.users.index', compact('roles'));
+        $opds  = Opd::where('is_active', 1)->get();
+        return view('backend.users.index', compact('roles','opds'));
     }
 
     public function datatable(Request $request)
     {
-        $query = User::with('roles')->select('users.*');
+        $query = User::with(['roles','opd'])->select('users.*');
         $users = $query->skip($request->start)->take($request->length)->get();
 
         $data = [];
@@ -40,6 +42,7 @@ class UserController extends Controller
                 'no'     => $no++,
                 'name'   => $u->name,
                 'email'  => $u->email,
+                'opd' => $u->opd?->nama_opd ?? '-',
                 'role'   => '<span class="badge bg-'.$color.'">'.$roleName.'</span>',
                 'action' => '
                     <div class="btn-group btn-group-sm" role="group">
@@ -68,13 +71,16 @@ class UserController extends Controller
             'name'     => 'required',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|min:4',
-            'role'     => 'required|exists:roles,name'
+            'role'     => 'required|exists:roles,name',
+            'opd_id'   => 'nullable|exists:opds,id'
+            
         ]);
 
         $user = User::create([
             'name'     => $request->name,
             'email'    => $request->email,
-            'password' => Hash::make($request->password)
+            'password' => Hash::make($request->password),
+            'opd_id'   => $request->opd_id
         ]);
 
         $user->assignRole($request->role);
@@ -93,14 +99,16 @@ class UserController extends Controller
         $request->validate([
             'name'  => 'required',
             'email' => 'required|email|unique:users,email,' . $id,
-            'role'  => 'required|exists:roles,name'
+            'role'  => 'required|exists:roles,name',
+            'opd_id' => 'nullable|exists:opds,id'
         ]);
 
         $user = User::findOrFail($id);
 
         $user->update([
             'name'  => $request->name,
-            'email' => $request->email
+            'email' => $request->email,
+            'opd_id' => $request->opd_id
         ]);
 
         $user->syncRoles([$request->role]);

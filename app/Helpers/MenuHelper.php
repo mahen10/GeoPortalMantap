@@ -57,7 +57,8 @@ class MenuHelper
                 'show'  => (
                     $u->can('kategori_berita.view') ||
                     $u->can('berita.view') ||
-                    $u->can('jdih.view')
+                    $u->can('jdih.view') ||
+                    $u->can('opd.view')
                 ),
                 'children' => [
                     [
@@ -74,6 +75,11 @@ class MenuHelper
                         'title' => 'JDIH',
                         'route' => 'backend.jdih.index',
                         'show'  => $u->can('jdih.view'),
+                    ],
+                    [
+                        'title' => 'OPD',
+                        'route' => 'backend.opd.index',
+                        'show'  => $u->can('opd.view'),
                     ],
                 ]
             ],

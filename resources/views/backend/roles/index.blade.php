@@ -39,6 +39,7 @@
                             <tr class="table-light">
                                 <th >No</th>
                                 <th>Nama Role</th>
+                                <th>Akses Data</th>
                                 <th>Jumlah Permission</th>
                                 <th width="160px">Aksi</th>
                             </tr>
@@ -109,6 +110,7 @@ $(function () {
         columns: [
               { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable:false, searchable:false }, // <--- nomor urut
             { data: 'name' },
+            { data: 'access_type', orderable: false, searchable: false },
             { data: 'permissions_count' },
             { data: 'action', orderable:false, searchable:false }
         ],
@@ -161,6 +163,10 @@ $(function () {
             $('#edit_role_name').val(res.name);
 
             $('#editRoleModal .perm_checkbox').prop('checked', false);
+            
+            if(res.is_global_access == 1){
+                $('#edit_is_global').prop('checked', true);
+            }
 
             res.permissions.forEach(p => {
                 $('#editRoleModal .perm_checkbox[value="' + p.name + '"]').prop('checked', true);

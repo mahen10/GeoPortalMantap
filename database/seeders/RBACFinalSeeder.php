@@ -7,6 +7,8 @@ use App\Models\User;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
 use Illuminate\Support\Facades\Hash;
+use App\Models\Province;
+use App\Models\Opd;
 
 class RBACFinalSeeder extends Seeder
 {
@@ -129,6 +131,28 @@ class RBACFinalSeeder extends Seeder
                 : $role->syncPermissions($permList);
         }
 
+
+        // ======================================================
+// PROVINCE & OPD DEFAULT
+// ======================================================
+
+// Buat / pastikan Province Riau dengan id = 14
+$province = Province::updateOrCreate(
+    ['id' => 14],
+    ['name' => 'Riau']
+);
+
+// Buat OPD default untuk Riau
+$opd = Opd::firstOrCreate(
+    [
+        'province_id' => $province->id,
+        'nama_opd' => 'Dinas Komunikasi dan Informatika'
+    ],
+    [
+        'is_active' => true
+    ]
+);
+
         // DEFAULT USERS
         $users = [
             'admin@app.com'     => ['Admin', 'admin'],
@@ -143,10 +167,23 @@ class RBACFinalSeeder extends Seeder
         ];
 
         foreach ($users as $email => [$name, $role]) {
-            User::firstOrCreate(['email' => $email], [
-                'name' => $name,
-                'password' => Hash::make('password'),
-            ])->assignRole($role);
-        }
+
+    $user = User::firstOrCreate(
+        ['email' => $email],
+        [
+            'name' => $name,
+            'password' => Hash::make('password'),
+            'opd_id' => $opd->id // langsung isi di sini
+        ]
+    );
+
+    $user->syncRoles([$role]);
+
+    // Kalau user sudah ada sebelumnya dan belum punya opd
+    if (!$user->opd_id) {
+        $user->update(['opd_id' => $opd->id]);
+    }
+}
+
     }
 }

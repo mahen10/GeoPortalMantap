@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\BeritaController;
 use App\Http\Controllers\Admin\KategoriBeritaController;
 use App\Http\Controllers\Admin\JdihController;
+use App\Http\Controllers\Admin\OpdController;
 use App\Http\Controllers\Backend\DataSpasialController;
 
 use App\Http\Controllers\MetadataController;
@@ -18,16 +19,26 @@ use App\Http\Controllers\MonitoringController;
 // =====================================
 // AUTH
 // =====================================
-Route::middleware('guest')->group(function () {
+
     Route::get('login', [LoginController::class, 'create'])->name('login');
     Route::post('login', [LoginController::class, 'store']);
-});
+
 
 // =====================================
 // FRONTEND
 // =====================================
 Route::get('/', fn() => view('frontend.home'))->name('home');
 Route::get('/about', fn() => view('frontend.about'))->name('about');
+
+
+// ===============================
+// METADATA PUBLIC (NODE JIGN)
+// ===============================
+use App\Http\Controllers\MetadataExportController;
+
+Route::get('/metadata/{uuid}/xml',
+    [MetadataExportController::class, 'xml']
+)->name('metadata.export.xml');
 
 // =====================================
 // BACKEND
@@ -42,10 +53,14 @@ Route::middleware(['auth', 'backend'])
 
 
         Route::middleware('permission:data_spasial.view')->group(function () {
-    Route::get('data_spasial/datatable', [DataSpasialController::class, 'datatable'])->name('data_spasial.datatable');
-    Route::resource('data_spasial', DataSpasialController::class)->except(['create','edit','show','update','destroy']);
-});
+        Route::get('data_spasial/datatable', [DataSpasialController::class, 'datatable'])->name('data_spasial.datatable');
+        Route::resource('data_spasial', DataSpasialController::class)->except(['create','edit','show','update','destroy']);
+    });
 
+        Route::middleware('permission:opd.view')->group(function () {
+        Route::get('opd/datatable', [OpdController::class, 'datatable'])->name('opd.datatable');
+        Route::resource('opd', OpdController::class)->except(['create','edit']);
+    });
 
           Route::middleware('permission:kategori_berita.view')->group(function () {
             Route::get('kategori_berita/datatable', [KategoriBeritaController::class, 'datatable'])->name('kategori_berita.datatable');
@@ -106,37 +121,9 @@ Route::middleware(['auth', 'backend'])
 
       
 
-        // ============================
-        // Data CRUD (produsen/walidata/operator/viewer)
-        // ============================
-        // ============================
-        // DATA SPASIAL
-        // ============================
-      
+       
                 // INDEX
-        Route::get('data', [DataController::class, 'index'])->name('data.index');
-
-          // DATATABLE
-        Route::get('data/datatable',[DataController::class,'datatable'])->name('data.datatable');
-
-        // PREVIEW
-        Route::get('data/{id}/preview',[DataController::class,'preview'])->name('data.preview');
-        Route::get('data/{id}/ajax-preview',[DataController::class,'ajaxPreview'])->name('data.ajaxPreview');
-
-        // STORE
-        Route::post('data/store',[DataController::class,'store'])->name('data.store');
-
-        // UPLOAD PREVIEW
-        Route::post('data/ajax-upload-preview',[DataController::class,'ajaxUploadPreview'])
-            ->name('data.ajaxUploadPreview');
-
-        // UPDATE
-        Route::post('data/update/{id}',[DataController::class,'update'])->name('data.update');
-
-        // DELETE
-        Route::delete('data/delete/{id}',[DataController::class,'destroy'])->name('data.destroy');
-     
-
+       
            // ============================
         // METADATA MODULE (Produsen, Walidata, Admin)
         // ============================
