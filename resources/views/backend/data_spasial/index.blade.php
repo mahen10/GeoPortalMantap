@@ -24,7 +24,8 @@
                         <th>Format</th>
                         <th>Ukuran</th>
                         <th>Status</th>
-                        <th width="150">Preview</th>
+                        <th>Metadata</th>
+                         <th width="150">Preview Geomerty</th>
                     </tr>
                 </thead>
             </table>
@@ -47,6 +48,75 @@
       </div>
     </div>
   </div>
+</div>
+
+<div class="modal fade" id="metadataModal" tabindex="-1">
+<div class="modal-dialog modal-lg">
+<div class="modal-content">
+
+<div class="modal-header">
+<h5 class="modal-title">Kelola Metadata</h5>
+<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+</div>
+
+<form id="metadataForm">
+
+<div class="modal-body">
+
+<input type="hidden" id="metadata_uuid">
+
+<div class="mb-3">
+<label>Title</label>
+<input type="text" name="title" class="form-control">
+</div>
+
+<div class="mb-3">
+<label>Abstract</label>
+<textarea name="abstract" class="form-control"></textarea>
+</div>
+
+<div class="mb-3">
+<label>Lineage</label>
+<textarea name="lineage" class="form-control"></textarea>
+</div>
+
+<div class="mb-3">
+<label>Distribution Format</label>
+<input type="text" name="distribution_format" class="form-control">
+</div>
+
+<div class="mb-3">
+<label>Organization</label>
+<input type="text" name="organization" class="form-control">
+</div>
+
+<div class="mb-3">
+<label>Contact Name</label>
+<input type="text" name="individual_name" class="form-control">
+</div>
+
+<div class="mb-3">
+<label>Email</label>
+<input type="email" name="email" class="form-control">
+</div>
+
+<div class="mb-3">
+<label>Role</label>
+<input type="text" name="role" class="form-control" value="pointOfContact">
+</div>
+
+</div>
+
+<div class="modal-footer">
+<button type="submit" class="btn btn-success">
+Simpan Metadata
+</button>
+</div>
+
+</form>
+
+</div>
+</div>
 </div>
 
 @include('backend.data_spasial.modal_upload')
@@ -347,32 +417,52 @@ $(document).ready(function () {
 
     // ================= DATATABLE =================
     $('#dataSpasialTable').DataTable({
-        processing: true,
-        serverSide: true,
-        ajax: "{{ route('backend.data_spasial.datatable') }}",
-        columns: [
-            { data: 'DT_RowIndex', orderable:false, searchable:false },
-            { data: 'title' },
-            { data: 'spatial_format' },
-            {
-                data: 'file_size',
-                render: function(data){
-                    if (!data) return '-';
-                    return (data / 1024 / 1024).toFixed(2) + ' MB';
-                }
-            },
-            {
-                data: 'status_publish',
-                render: function(data){
-                    if(data == 0) return '<span class="badge bg-warning">Draft</span>';
-                    if(data == 1) return '<span class="badge bg-info">Terverifikasi</span>';
-                    if(data == 2) return '<span class="badge bg-success">Publish</span>';
-                    return '-';
-                }
-            },
-            { data: 'preview', orderable:false, searchable:false }
-        ]
-    });
+
+    processing: true,
+    serverSide: true,
+
+    ajax: "{{ route('backend.data_spasial.datatable') }}",
+
+    columns: [
+
+        { data: 'DT_RowIndex', orderable:false, searchable:false },
+
+        { data: 'title' },
+
+        { data: 'spatial_format' },
+
+        {
+            data: 'file_size',
+            render: function(data){
+                if (!data) return '-';
+                return (data / 1024 / 1024).toFixed(2) + ' MB';
+            }
+        },
+
+        {
+            data: 'status_publish',
+            render: function(data){
+
+                if(data == 0)
+                    return '<span class="badge bg-warning">Draft</span>';
+
+                if(data == 1)
+                    return '<span class="badge bg-info">Terverifikasi</span>';
+
+                if(data == 2)
+                    return '<span class="badge bg-success">Publish</span>';
+
+                return '-';
+            }
+        },
+
+        { data: 'metadata', orderable:false, searchable:false },
+
+        { data: 'preview', orderable:false, searchable:false }
+
+    ]
+
+});
 
     // ================= PREVIEW =================
     $(document).on('click','.btn-preview',function(){
@@ -528,6 +618,21 @@ $(document).ready(function () {
         if(rasterLayer){ map.removeLayer(rasterLayer); rasterLayer = null; }
 
     });
+
+    $(document).on('click','.btn-metadata',function(){
+
+    let uuid  = $(this).data('uuid');
+    let title = $(this).data('title');
+
+    $('#metadata_uuid').val(uuid);
+
+    $('#metadataModal .modal-title').text('Metadata - ' + title);
+
+    $('#metadataForm')[0].reset();
+
+    $('#metadataModal').modal('show');
+
+});
 
 });
 </script>

@@ -58,7 +58,8 @@ class MenuHelper
                     $u->can('kategori_berita.view') ||
                     $u->can('berita.view') ||
                     $u->can('jdih.view') ||
-                    $u->can('opd.view')
+                    $u->can('opd.view') ||
+                    $u->can('kategori_album_foto.view')
                 ),
                 'children' => [
                     [
@@ -70,6 +71,11 @@ class MenuHelper
                         'title' => 'Berita',
                         'route' => 'backend.berita.index',
                         'show'  => $u->can('berita.view'),
+                    ],
+                    [
+                        'title' => 'Kategori Foto',
+                        'route' => 'backend.kategori_album_foto.index',
+                        'show'  => $u->can('kategori_album_foto.view'),
                     ],
                     [
                         'title' => 'JDIH',

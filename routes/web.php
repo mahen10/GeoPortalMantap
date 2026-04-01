@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\BeritaController;
 use App\Http\Controllers\Admin\KategoriBeritaController;
+use App\Http\Controllers\Admin\KategoriAlbumFotoController;
 use App\Http\Controllers\Admin\JdihController;
 use App\Http\Controllers\Admin\OpdController;
 use App\Http\Controllers\Backend\DataSpasialController;
@@ -40,6 +41,7 @@ Route::get('/metadata/{uuid}/xml',
     [MetadataExportController::class, 'xml']
 )->name('metadata.export.xml');
 
+
 // =====================================
 // BACKEND
 // =====================================
@@ -52,19 +54,44 @@ Route::middleware(['auth', 'backend'])
         Route::get('dashboard', fn() => view('backend.dashboard.index'))->name('dashboard');
 
 
+                // =====================================
+        // METADATA MANAGEMENT (BACKEND)
+        // =====================================
+        Route::middleware('permission:data_spasial.view')->group(function () {
+
+            Route::get('data_spasial/{uuid}/metadata',
+                [MetadataController::class, 'edit']
+            )->name('metadata.edit');
+
+            Route::post('data_spasial/{uuid}/metadata',
+                [MetadataController::class, 'update']
+            )->name('metadata.update');
+
+            // riwayat metadata (VERSIONS)
+            Route::get('data_spasial/{uuid}/metadata/history',
+                [MetadataController::class, 'history']
+            )->name('metadata.history');
+
+        });
+
         Route::middleware('permission:data_spasial.view')->group(function () {
         Route::get('data_spasial/datatable', [DataSpasialController::class, 'datatable'])->name('data_spasial.datatable');
         Route::resource('data_spasial', DataSpasialController::class)->except(['create','edit','show','update','destroy']);
-    });
+        });
 
         Route::middleware('permission:opd.view')->group(function () {
         Route::get('opd/datatable', [OpdController::class, 'datatable'])->name('opd.datatable');
         Route::resource('opd', OpdController::class)->except(['create','edit']);
-    });
+        });
 
           Route::middleware('permission:kategori_berita.view')->group(function () {
             Route::get('kategori_berita/datatable', [KategoriBeritaController::class, 'datatable'])->name('kategori_berita.datatable');
             Route::resource('kategori_berita', KategoriBeritaController::class)->except(['create','edit']);
+        });
+
+        Route::middleware('permission:kategori_album_foto.view')->group(function () {
+        Route::get('kategori_album_foto/datatable', [KategoriAlbumFotoController::class, 'datatable'])->name('kategori_album_foto.datatable');
+        Route::resource('kategori_album_foto', KategoriAlbumFotoController::class)->except(['create','edit']);
         });
 
         // Berita (editor/admin)

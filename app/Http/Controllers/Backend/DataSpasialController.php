@@ -22,29 +22,81 @@ class DataSpasialController extends Controller
     // ============================================
     // DATATABLE
     // ============================================
-    public function datatable()
-    {
-        return datatables()
-            ->of(DataSpasial::latest())
-            ->addIndexColumn()
-            ->addColumn('preview', function ($r) {
+   public function datatable()
+{
+    $query = DataSpasial::with('currentMetadata')->latest();
 
-    $baseUrl = rtrim(config('services.geoserver.url'), '/');
+    return datatables()
+        ->of($query)
 
-    return "
-        <button class='btn btn-sm btn-primary btn-preview'
-            data-wms='{$baseUrl}/{$r->workspace}/wms'
-            data-wfs='{$baseUrl}/{$r->workspace}/wfs'
-            data-layer='{$r->workspace}:{$r->layer_name}'
-            data-type='{$r->type}'>
-            Preview
-        </button>
-    ";
-})
+        ->addIndexColumn()
 
-            ->rawColumns(['preview'])
-            ->make(true);
-    }
+        // ====================================
+        // PREVIEW MAP
+        // ====================================
+        ->addColumn('preview', function ($r) {
+
+            $baseUrl = rtrim(config('services.geoserver.url'), '/');
+
+            return "
+                <button class='btn btn-sm btn-primary btn-preview'
+                    data-wms='{$baseUrl}/{$r->workspace}/wms'
+                    data-wfs='{$baseUrl}/{$r->workspace}/wfs'
+                    data-layer='{$r->workspace}:{$r->layer_name}'
+                    data-type='{$r->type}'>
+                    Preview
+                </button>
+            ";
+        })
+
+
+        // ====================================
+        // METADATA STATUS
+        // ====================================
+        ->addColumn('metadata', function ($r) {
+
+            $meta = $r->currentMetadata;
+
+            if(!$meta){
+
+                $badge = "<span class='badge bg-danger'>Belum Ada</span>";
+                $progress = "";
+
+            }else{
+
+                $color = $meta->completeness >= 80
+                    ? "bg-success"
+                    : "bg-warning";
+
+                $badge = $meta->completeness == 100
+                    ? "<span class='badge bg-success'>Lengkap</span>"
+                    : "<span class='badge bg-warning'>{$meta->completeness}%</span>";
+
+                $progress = "
+                <div class='progress mt-1' style='height:6px'>
+                    <div class='progress-bar {$color}'
+                    style='width:{$meta->completeness}%'></div>
+                </div>";
+            }
+
+            $btnEdit = "<a href='".route('backend.metadata.edit',$r->uuid)."'
+                class='btn btn-sm btn-warning mt-1'>
+                Kelola
+            </a>";
+
+            $btnHistory = "<a href='".route('backend.metadata.history',$r->uuid)."'
+                class='btn btn-sm btn-info mt-1'>
+                Riwayat
+            </a>";
+
+            return $badge.$progress."<br>".$btnEdit." ".$btnHistory;
+        })
+
+
+        ->rawColumns(['preview','metadata'])
+
+        ->make(true);
+}
 
     // ============================================
     // STORE (AUTO DETECT FORMAT)
@@ -312,5 +364,29 @@ class DataSpasialController extends Controller
 
         curl_exec($ch);
         curl_close($ch);
+    }
+
+
+    // ============================================
+    // METADATA
+    // ============================================
+
+
+        public function isMetadataComplete(): bool
+    {
+        $meta = $this->currentMetadata;
+
+        if (!$meta) return false;
+
+        return
+            optional($meta->identification)->title &&
+            optional($meta->identification)->abstract &&
+            optional($meta->quality)->lineage &&
+            $meta->contacts()->exists();
+    }
+
+    public function getMetadataStatusAttribute()
+    {
+        return $this->isMetadataComplete() ? 'complete' : 'incomplete';
     }
 }

@@ -43,7 +43,6 @@ class DataSpasial extends Model
 
     public function files(): HasMany { return $this->hasMany(SpatialFile::class, 'data_spasial_id'); }
     public function history(): HasMany { return $this->hasMany(DataSpasialHistory::class, 'data_spasial_id'); }
-    public function metadata(): HasOne { return $this->hasOne(Metadata::class, 'data_spasial_id'); }
 
         public function scopeByOpdAccess($query)
     {
@@ -61,16 +60,16 @@ class DataSpasial extends Model
         return $this->belongsTo(Opd::class);
     }
 
-        public function metadataRecords()
-    {
-        return $this->hasMany(MetadataRecord::class);
-    }
+    public function metadataRecords()
+{
+    return $this->hasMany(MetadataRecord::class);
+}
 
-    public function currentMetadata()
-    {
-        return $this->hasOne(MetadataRecord::class)
-            ->where('is_current', true);
-    }
+public function currentMetadata()
+{
+    return $this->hasOne(MetadataRecord::class)
+        ->where('is_current', true);
+}
     // ================= ACCESSOR WMS =================
     public function getQualifiedLayerNameAttribute(): ?string
     {

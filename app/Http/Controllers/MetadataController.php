@@ -2,198 +2,128 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Metadata;
+use App\Models\DataSpasial;
+use App\Models\MetadataRecord;
 use Illuminate\Http\Request;
-use App\Http\Requests\StoreMetadataRequest;
-use App\Http\Requests\UpdateMetadataRequest;
-use App\Services\ExtractMetadataService;
-use Illuminate\Support\Facades\Storage;
-use Yajra\DataTables\Facades\DataTables;
+use Illuminate\Support\Str;
 
 class MetadataController extends Controller
 {
-    /**
-     * Display the metadata list page.
-     */
-    public function index()
+
+    public function edit($uuid)
     {
-        return view('backend.metadata.index');
+        $data = DataSpasial::where('uuid',$uuid)
+            ->with([
+                'currentMetadata.identification',
+                'currentMetadata.quality',
+                'currentMetadata.contacts',
+                'currentMetadata.distribution'
+            ])
+            ->firstOrFail();
+
+        return view('backend.metadata.edit', compact('data'));
     }
 
-    /**
-     * Datatable AJAX endpoint
-     */
-    public function datatable(Request $request)
-    {
-        $query = Metadata::query()->latest();
 
-        return DataTables::of($query)
-            ->addColumn('actions', function ($row) {
-                $buttons = '';
+   public function update(Request $request, $uuid)
+{
+    $data = DataSpasial::where('uuid',$uuid)->firstOrFail();
 
-                if (auth()->user()->can('metadata.update')) {
-                    $buttons .= '<button data-id="'.$row->id.'" class="btn btn-sm btn-primary btn-edit">Edit</button> ';
-                }
-                if (auth()->user()->can('metadata.delete')) {
-                    $buttons .= '<button data-id="'.$row->id.'" class="btn btn-sm btn-danger btn-delete">Delete</button> ';
-                }
-                if (auth()->user()->can('metadata.verify') && $row->status == 'draft') {
-                    $buttons .= '<button data-id="'.$row->id.'" class="btn btn-sm btn-warning btn-verify">Verify</button> ';
-                }
-                if (auth()->user()->can('metadata.approve') && $row->status == 'verified') {
-                    $buttons .= '<button data-id="'.$row->id.'" class="btn btn-sm btn-success btn-approve">Approve</button> ';
-                }
-                if (auth()->user()->can('metadata.publish') && $row->status == 'approved') {
-                    $buttons .= '<button data-id="'.$row->id.'" class="btn btn-sm btn-info btn-publish">Publish</button> ';
-                }
+    $current = $data->currentMetadata;
 
-                return $buttons;
-            })
-            ->rawColumns(['actions'])
-            ->make(true);
-    }
+    if($current){
 
-    /**
-     * Store new metadata
-     */
-    public function store(StoreMetadataRequest $request, ExtractMetadataService $extract)
-    {
-        $data = $request->validated();
-
-        // Convert keywords string → array
-        if ($request->keywords) {
-            $data['keywords'] = array_map('trim', explode(',', $request->keywords));
-        }
-
-        // Handle file upload
-        if ($request->hasFile('file')) {
-            $path = $request->file('file')->store('metadata', 'public');
-            $data['file_path'] = $path;
-
-            // Auto extract metadata
-            $auto = $extract->extract(storage_path('app/public/' . $path));
-
-            $data = array_merge($data, $auto);
-        }
-
-        // Set default workflow state
-        $data['status'] = 'draft';
-        $data['created_by'] = auth()->id();
-
-        $metadata = Metadata::create($data);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Metadata created successfully',
-            'data' => $metadata
-        ]);
-    }
-
-    /**
-     * Show item by ID (used for modal edit)
-     */
-    public function show(Metadata $metadata)
-    {
-        return response()->json($metadata);
-    }
-
-    /**
-     * Update metadata
-     */
-    public function update(UpdateMetadataRequest $request, Metadata $metadata, ExtractMetadataService $extract)
-    {
-        $data = $request->validated();
-
-        if ($request->keywords) {
-            $data['keywords'] = array_map('trim', explode(',', $request->keywords));
-        }
-
-        if ($request->hasFile('file')) {
-            if ($metadata->file_path) {
-                Storage::disk('public')->delete($metadata->file_path);
-            }
-
-            $path = $request->file('file')->store('metadata', 'public');
-            $data['file_path'] = $path;
-
-            $auto = $extract->extract(storage_path('app/public/' . $path));
-            $data = array_merge($data, $auto);
-        }
-
-        $metadata->update($data);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Metadata updated successfully'
-        ]);
-    }
-
-    /**
-     * Delete metadata
-     */
-    public function destroy(Metadata $metadata)
-    {
-        if ($metadata->file_path) {
-            Storage::disk('public')->delete($metadata->file_path);
-        }
-
-        $metadata->delete();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Metadata deleted successfully'
-        ]);
-    }
-
-    /**
-     * Workflow: VERIFY
-     */
-    public function verify(Metadata $metadata)
-    {
-        $metadata->update([
-            'status' => 'verified',
-            'verified_by' => auth()->id(),
-            'verified_at' => now(),
+        $current->update([
+            'is_current' => false
         ]);
 
-        return response()->json(['success' => true, 'message' => 'Metadata verified']);
+        $version = $current->version_number + 1;
+
+    }else{
+
+        $version = 1;
+
     }
 
-    /**
-     * Workflow: APPROVE
-     */
-    public function approve(Metadata $metadata)
+    $record = MetadataRecord::create([
+        'uuid' => Str::uuid(),
+        'data_spasial_id' => $data->id,
+        'version_number' => $version,
+        'is_current' => true,
+        'file_identifier' => Str::uuid()
+    ]);
+
+    $record->identification()->create($request->only([
+        'title','abstract','purpose','topic_category'
+    ]));
+
+    $record->quality()->create($request->only([
+        'lineage','accuracy_horizontal','accuracy_vertical'
+    ]));
+
+    $record->distribution()->create($request->only([
+        'distribution_format','license','access_constraints'
+    ]));
+
+    $record->contacts()->create($request->only([
+        'organization','individual_name','email','phone','role'
+    ]));
+
+
+    $record->load([
+        'identification',
+        'quality',
+        'distribution',
+        'contacts'
+    ]);
+
+    $record->update([
+        'completeness' => $this->calculateCompleteness($record)
+    ]);
+
+    return back()->with('success','Metadata berhasil disimpan.');
+}
+
+
+    // =====================================
+    // HITUNG COMPLETENESS
+    // =====================================
+    private function calculateCompleteness($record)
     {
-        $metadata->update([
-            'status' => 'approved',
-            'approved_by' => auth()->id(),
-            'approved_at' => now(),
-        ]);
+        $score = 0;
+        $total = 6;
 
-        return response()->json(['success' => true, 'message' => 'Metadata approved']);
+        $ident = $record->identification;
+        $quality = $record->quality;
+        $dist = $record->distribution;
+        $contact = $record->contacts->first();
+
+        if (!empty($ident?->title)) $score++;
+        if (!empty($ident?->abstract)) $score++;
+
+        if (!empty($quality?->lineage)) $score++;
+
+        if (!empty($dist?->distribution_format)) $score++;
+
+        if (!empty($contact?->organization)) $score++;
+        if (!empty($contact?->email)) $score++;
+
+        return intval(($score / $total) * 100);
     }
 
-    /**
-     * Workflow: PUBLISH
-     */
-    public function publish(Metadata $metadata)
+
+    // =====================================
+    // HISTORY METADATA
+    // =====================================
+    public function history($uuid)
     {
-        $metadata->update([
-            'status' => 'published',
-            'published_by' => auth()->id(),
-            'published_at' => now(),
-        ]);
+        $data = DataSpasial::where('uuid',$uuid)->firstOrFail();
 
-        return response()->json(['success' => true, 'message' => 'Metadata published']);
+        $versions = $data->metadataRecords()
+            ->orderBy('version_number','desc')
+            ->get();
+
+        return view('backend.metadata.history', compact('data','versions'));
     }
 
-    /**
-     * History log
-     */
-    public function history(Metadata $metadata)
-    {
-        $logs = $metadata->activities()->latest()->get();
-
-        return view('backend.metadata.history', compact('metadata', 'logs'));
-    }
 }
