@@ -21,7 +21,7 @@
                                             <h4>Links terkait</h4>
                                         </div>
                                         <ul class="footer-list fl-wrap">
-                                              <li><a href="#">Berita</a></li>
+                                              <li><a href="{{ route('berita.index') }}">Berita</a></li>
                             <li><a href="#">Integrasi</a></li>
                             <li><a href="#">Download Data</a></li>
                             <li><a href="#">Panduan</a></li>

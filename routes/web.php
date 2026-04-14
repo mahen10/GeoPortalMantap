@@ -11,7 +11,8 @@ use App\Http\Controllers\Admin\KategoriAlbumFotoController;
 use App\Http\Controllers\Admin\JdihController;
 use App\Http\Controllers\Admin\OpdController;
 use App\Http\Controllers\Backend\DataSpasialController;
-
+use App\Http\Controllers\Frontend\BeritaFrontendController;
+use App\Http\Controllers\Admin\AlbumFotoController;
 use App\Http\Controllers\MetadataController;
 use App\Http\Controllers\OgcController;
 use App\Http\Controllers\KatalogController;
@@ -24,6 +25,12 @@ use App\Http\Controllers\MonitoringController;
     Route::get('login', [LoginController::class, 'create'])->name('login');
     Route::post('login', [LoginController::class, 'store']);
 
+    Route::get('/paksa-logout', function () {
+    auth()->logout();
+    session()->invalidate();
+    session()->regenerateToken();
+    return redirect('/login');
+});
 
 // =====================================
 // FRONTEND
@@ -32,6 +39,8 @@ Route::get('/', fn() => view('frontend.home'))->name('home');
 Route::get('/about', fn() => view('frontend.about'))->name('about');
 
 
+Route::get('/berita', [BeritaFrontendController::class, 'index'])->name('berita.index');
+Route::get('/berita/{slug}', [BeritaFrontendController::class, 'show'])->name('berita.show');
 // ===============================
 // METADATA PUBLIC (NODE JIGN)
 // ===============================
@@ -45,7 +54,7 @@ Route::get('/metadata/{uuid}/xml',
 // =====================================
 // BACKEND
 // =====================================
-Route::middleware(['auth', 'backend'])
+Route::middleware(['auth',])
     ->prefix('backend')
     ->name('backend.')
     ->group(function () {
@@ -145,7 +154,19 @@ Route::middleware(['auth', 'backend'])
         // ============================
 
       
+//======================
+// foto
+// =====================
+        Route::middleware('permission:kategori_album_foto.view')->group(function () {
+            Route::get('kategori_album_foto/datatable', [KategoriAlbumFotoController::class, 'datatable'])->name('kategori_album_foto.datatable');
+            Route::resource('kategori_album_foto', KategoriAlbumFotoController::class)->except(['create','edit']);
+        });
 
+        // ---> TAMBAHKAN INI UNTUK GALERI FOTO <---
+        Route::middleware('permission:kategori_album_foto.view')->group(function () {
+            Route::get('album_foto/datatable', [AlbumFotoController::class, 'datatable'])->name('album_foto.datatable');
+            Route::resource('album_foto', AlbumFotoController::class)->only(['index', 'store', 'destroy']);
+        }); 
       
 
        

@@ -1,6 +1,6 @@
 <header class="main-header">
                 <!--  logo  -->
-                <div class="logo-holder"><a href="index.html"><img src="{{ asset('frontend/images/logo.png') }}" alt=""></a></div>
+                <div class="logo-holder"><a href="{{ route('home') }}"><img src="{{ asset('frontend/images/logo.png') }}" alt=""></a></div>
                 <!-- logo end  -->
                 <!-- nav-button-wrap--> 
                 <div class="nav-button-wrap color-bg nvminit">
@@ -10,18 +10,26 @@
                 </div>
                
                 <div class="add-list_wrap">
-                    <a href="/login" class="add-list color-bg"><i class="fal fa-user"></i> <span>Sign in</span></a>
-                </div>
+    @auth
+        <a href="{{ url('backend/dashboard') }}" class="add-list color-bg" onmousedown="window.location.href='{{ url('backend/dashboard') }}';">
+            <i class="fal fa-tachometer-alt"></i> <span>Dashboard Admin</span>
+        </a>
+    @else
+        <a href="{{ route('login') }}" class="add-list color-bg" onmousedown="window.location.href='{{ route('login') }}';">
+            <i class="fal fa-user"></i> <span>Sign in</span>
+        </a>
+    @endauth
+</div>
               
                 <div class="nav-holder main-menu">
                     <nav>
                         <ul class="no-list-style">
                             <li>
-                                <a href="index.html" class="act-link">Home </a>
+                                <a href="{{ route('home') }}" class="act-link">Home </a>
                                
                             </li>
                             <li>
-                                <a href="index.html" >Profil </a>
+                                <a href="{{ route('about') }}" >Profil </a>
                                
                             </li>
                             <li>
@@ -54,8 +62,7 @@
                                 <!--second level -->   
                                 <ul>
                                     <li><a href="about.html">JDIH</a></li>
-                                    <li><a href="contacts.html">Berita & Galeri Foto</a></li>
-                                    <li><a href="help.html">Permintaan Data</a></li>
+                                    <li><a href="{{ route('berita.index') }}">Berita & Galeri Foto</a></li>                                    <li><a href="help.html">Permintaan Data</a></li>
                                     <li><a href="about.html">Pengaduan Error</a></li>
                                     <li><a href="contacts.html">Integrasi</a></li>
                                     <li><a href="help.html">Download Data</a></li>
