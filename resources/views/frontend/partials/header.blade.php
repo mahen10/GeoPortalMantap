@@ -61,7 +61,7 @@
                                 <a href="#">Layanan <i class="fa fa-caret-down"></i></a>
                                 <!--second level -->   
                                 <ul>
-                                    <li><a href="about.html">JDIH</a></li>
+                                    <li><a href="{{ route('jdih.index') }}">JDIH</a></li>
                                     <li><a href="{{ route('berita.index') }}">Berita & Galeri Foto</a></li>                                    <li><a href="help.html">Permintaan Data</a></li>
                                     <li><a href="about.html">Pengaduan Error</a></li>
                                     <li><a href="contacts.html">Integrasi</a></li>

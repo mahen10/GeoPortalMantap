@@ -17,6 +17,7 @@ use App\Http\Controllers\MetadataController;
 use App\Http\Controllers\OgcController;
 use App\Http\Controllers\KatalogController;
 use App\Http\Controllers\MonitoringController;
+use App\Http\Controllers\Frontend\JdihFrontendController;
 
 // =====================================
 // AUTH
@@ -41,6 +42,8 @@ Route::get('/about', fn() => view('frontend.about'))->name('about');
 
 Route::get('/berita', [BeritaFrontendController::class, 'index'])->name('berita.index');
 Route::get('/berita/{slug}', [BeritaFrontendController::class, 'show'])->name('berita.show');
+
+Route::get('/jdih', [JdihFrontendController::class, 'index'])->name('jdih.index');
 // ===============================
 // METADATA PUBLIC (NODE JIGN)
 // ===============================
