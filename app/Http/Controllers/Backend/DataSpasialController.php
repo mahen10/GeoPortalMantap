@@ -28,27 +28,31 @@ class DataSpasialController extends Controller
 
     return datatables()
         ->of($query)
-
         ->addIndexColumn()
 
         // ====================================
         // PREVIEW MAP
         // ====================================
         ->addColumn('preview', function ($r) {
-
-            $baseUrl = rtrim(config('services.geoserver.url'), '/');
-
             return "
+                <div class='d-flex gap-1 flex-wrap'>
                 <button class='btn btn-sm btn-primary btn-preview'
-                    data-wms='{$baseUrl}/{$r->workspace}/wms'
-                    data-wfs='{$baseUrl}/{$r->workspace}/wfs'
+                    data-wfs-proxy='/wfs-proxy'
+                    data-wms-proxy='/wms-proxy'
+                    data-workspace='{$r->workspace}'
                     data-layer='{$r->workspace}:{$r->layer_name}'
-                    data-type='{$r->type}'>
-                    Preview
+                    data-type='{$r->type}'
+                    data-bbox='".json_encode($r->bbox)."'>
+                    <i class='mdi mdi-map-search'></i> Preview
                 </button>
+                <button class='btn btn-sm btn-danger btn-hapus'
+                    data-uuid='{$r->uuid}'
+                    data-title='" . addslashes($r->title) . "'>
+                    <i class='mdi mdi-delete'></i> Hapus
+                </button>
+                </div>
             ";
         })
-
 
         // ====================================
         // METADATA STATUS
@@ -97,6 +101,17 @@ class DataSpasialController extends Controller
 
         ->make(true);
 }
+
+    // ============================================
+    // DESTROY
+    // ============================================
+    public function destroy($uuid)
+    {
+        $ds = DataSpasial::where('uuid', $uuid)->firstOrFail();
+        $ds->delete();
+        return response()->json(['message' => 'Data spasial berhasil dihapus']);
+    }
+
 
     // ============================================
     // STORE (AUTO DETECT FORMAT)
@@ -206,7 +221,14 @@ class DataSpasialController extends Controller
 
         $this->publishToGeoServer($tableName, $srs);
 
-        return $this->saveMetadata($uuid, $zipName, 'vector', 'shp', $tableName, $srs, "{$basePath}/{$zipName}");
+        // Ambil bbox dan geom_type dari PostGIS setelah import
+        $geoInfo = $this->getGeoInfoFromPostgis($tableName);
+
+        return $this->saveMetadata(
+            $uuid, $zipName, 'vector', 'shp', $tableName, $srs,
+            "{$basePath}/{$zipName}",
+            $geoInfo['bbox'], $geoInfo['geom_type']
+        );
     }
 
     // ============================================
@@ -253,7 +275,14 @@ class DataSpasialController extends Controller
 
         $this->publishToGeoServer($tableName, $srs);
 
-        return $this->saveMetadata($uuid, $filename, 'vector', $ext, $tableName, $srs, "{$basePath}/{$filename}");
+        // Ambil bbox dan geom_type dari PostGIS setelah import
+        $geoInfo = $this->getGeoInfoFromPostgis($tableName);
+
+        return $this->saveMetadata(
+            $uuid, $filename, 'vector', $ext, $tableName, $srs,
+            "{$basePath}/{$filename}",
+            $geoInfo['bbox'], $geoInfo['geom_type']
+        );
     }
 
     // ============================================
@@ -278,36 +307,70 @@ class DataSpasialController extends Controller
     // ============================================
     // SAVE METADATA
     // ============================================
-    private function saveMetadata($uuid, $filename, $type, $format, $layerName, $srs, $filePath)
+    private function saveMetadata($uuid, $filename, $type, $format, $layerName, $srs, $filePath, $bbox = null, $geomType = null)
     {
         $data = DataSpasial::create([
-            'uuid' => $uuid,
-            'title' => $filename,
-            'type' => $type,
-            'spatial_format' => $format,
-            'storage_path' => "spasial/{$uuid}",
-            'workspace' => config('services.geoserver.workspace'),
-            'datastore' => config('services.geoserver.datastore'),
-            'layer_name' => $layerName,
-            'srs' => $srs,
-            'file_size' => filesize($filePath),
-            'created_by' => auth()->id(),
+            'uuid'          => $uuid,
+            'title'         => $filename,
+            'type'          => $type,
+            'spatial_format'=> $format,
+            'storage_path'  => "spasial/{$uuid}",
+            'workspace'     => config('services.geoserver.workspace'),
+            'datastore'     => config('services.geoserver.datastore'),
+            'layer_name'    => $layerName,
+            'srs'           => $srs,
+            'file_size'     => filesize($filePath),
+            'bbox'          => $bbox,      // array [minX, minY, maxX, maxY]
+            'geom_type'     => $geomType,  // MULTIPOLYGON, MULTILINESTRING, dll
+            'created_by'    => auth()->id(),
         ]);
 
         SpatialFile::create([
             'data_spasial_id' => $data->id,
-            'filename' => $filename,
-            'path' => "spasial/{$uuid}/{$filename}",
-            'mime_type' => mime_content_type($filePath),
-            'extension' => pathinfo($filename, PATHINFO_EXTENSION),
-            'size' => filesize($filePath)
+            'filename'        => $filename,
+            'path'            => "spasial/{$uuid}/{$filename}",
+            'mime_type'       => mime_content_type($filePath),
+            'extension'       => pathinfo($filename, PATHINFO_EXTENSION),
+            'size'            => filesize($filePath)
         ]);
 
         return response()->json([
-    'status' => 'success',
-    'message' => 'Data berhasil dipublish'
-]);
+            'status'  => 'success',
+            'message' => 'Data berhasil dipublish',
+            'bbox'    => $bbox,
+            'geom'    => $geomType,
+        ]);
+    }
 
+    // ============================================
+    // AMBIL BBOX & GEOM TYPE DARI POSTGIS
+    // ============================================
+    private function getGeoInfoFromPostgis(string $tableName): array
+    {
+        try {
+            $result = DB::select("
+                SELECT
+                    ST_XMin(ST_Extent(wkb_geometry)) as min_x,
+                    ST_YMin(ST_Extent(wkb_geometry)) as min_y,
+                    ST_XMax(ST_Extent(wkb_geometry)) as max_x,
+                    ST_YMax(ST_Extent(wkb_geometry)) as max_y,
+                    GeometryType(wkb_geometry)        as geom_type
+                FROM \"{$tableName}\"
+                LIMIT 1
+            ");
+
+            if ($result && isset($result[0])) {
+                $r = $result[0];
+                return [
+                    'bbox'      => [$r->min_x, $r->min_y, $r->max_x, $r->max_y],
+                    'geom_type' => $r->geom_type,
+                ];
+            }
+        } catch (\Exception $e) {
+            // Jika gagal (kolom geom beda nama), kembalikan null
+        }
+
+        return ['bbox' => null, 'geom_type' => null];
     }
 
     // ============================================

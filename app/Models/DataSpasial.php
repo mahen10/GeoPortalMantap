@@ -22,8 +22,7 @@ class DataSpasial extends Model
         'is_published', 'status_verifikasi', 'status_validasi', 'status_publish',
         'source_uuid', 'temporal_extent',
         'workspace', 'datastore', 'layer_name',
-        'created_by', 'updated_by', 'published_at','opd_id',
-
+        'created_by', 'updated_by', 'published_at', 'opd_id',
     ];
 
     protected $casts = [
@@ -36,6 +35,29 @@ class DataSpasial extends Model
         'published_at'      => 'datetime',
     ];
 
+    // ================================================================
+    // CASCADE DELETE — hapus semua data turunan saat DataSpasial dihapus
+    // ================================================================
+    protected static function booted(): void
+    {
+        static::deleting(function (DataSpasial $ds) {
+            // 1. Katalog Data (KUGI) yang merujuk ke data spasial ini
+            \App\Models\KatalogData::where('data_spasial_id', $ds->id)->delete();
+
+            // 2. Metadata (tabel metadata)
+            \App\Models\Metadata::where('data_spasial_id', $ds->id)->delete();
+
+            // 3. MetadataRecord (versi metadata)
+            \App\Models\MetadataRecord::where('data_spasial_id', $ds->id)->delete();
+
+            // 4. File-file spasial pendukung
+            $ds->files()->delete();
+
+            // 5. Riwayat data spasial
+            $ds->history()->delete();
+        });
+    }
+
     // ================= RELASI =================
     public function producer(): BelongsTo { return $this->belongsTo(User::class, 'producer_id')->withDefault(); }
     public function createdBy(): BelongsTo { return $this->belongsTo(User::class, 'created_by')->withDefault(); }
@@ -44,7 +66,7 @@ class DataSpasial extends Model
     public function files(): HasMany { return $this->hasMany(SpatialFile::class, 'data_spasial_id'); }
     public function history(): HasMany { return $this->hasMany(DataSpasialHistory::class, 'data_spasial_id'); }
 
-        public function scopeByOpdAccess($query)
+    public function scopeByOpdAccess($query)
     {
         $user = auth()->user();
 
@@ -60,16 +82,17 @@ class DataSpasial extends Model
         return $this->belongsTo(Opd::class);
     }
 
-    public function metadataRecords()
-{
-    return $this->hasMany(MetadataRecord::class);
-}
+    public function metadataRecords(): HasMany
+    {
+        return $this->hasMany(MetadataRecord::class);
+    }
 
-public function currentMetadata()
-{
-    return $this->hasOne(MetadataRecord::class)
-        ->where('is_current', true);
-}
+    public function currentMetadata(): HasOne
+    {
+        return $this->hasOne(MetadataRecord::class)
+            ->where('is_current', true);
+    }
+
     // ================= ACCESSOR WMS =================
     public function getQualifiedLayerNameAttribute(): ?string
     {

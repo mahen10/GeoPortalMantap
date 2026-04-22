@@ -39,10 +39,10 @@
                         <thead>
                         <tr class="table-light">
                             <th>#</th>
-                            <th>Judul</th>
-                            <th>Abstrak</th>
-                            <th>Keywords</th>
-                            <th>Resolusi</th>
+                            <th>Data Spasial</th>
+                            <th>Instansi / Produsen</th>
+                            <th>Status</th>
+                            <th>Tanggal Dibuat</th>
                             <th width="180px">Aksi</th>
                         </tr>
                         </thead>
@@ -96,11 +96,11 @@ var table = $('#metaTable').DataTable({
     ajax: "{{ route('backend.metadata.datatable') }}",
     columns: [
         { data:'DT_RowIndex', orderable:false, searchable:false },
-        { data:'title' },
-        { data:'abstract' },
-        { data:'keywords', render: d=> d ? d.join(', ') : '' },
-        { data:'spatial_resolution' },
-        { data:'actions', orderable:false, searchable:false }
+        { data:'data_spasial_title', name:'dataSpasial.title' },
+        { data:'publisher', name:'publisher', defaultContent: '-' },
+        { data:'status_badge', name:'status', orderable:false, searchable:false },
+        { data:'created_at', name:'created_at' },
+        { data:'action', orderable:false, searchable:false }
     ],
     language: { url: "{{ asset('backend/datatables/i18n/id.json') }}" }
 });

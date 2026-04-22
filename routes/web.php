@@ -49,6 +49,40 @@ Route::get('/jdih', [JdihFrontendController::class, 'index'])->name('jdih.index'
 Route::get('/katalog', [KatalogFrontendController::class, 'index'])->name('katalog.index');
 Route::get('/katalog/datatable', [KatalogFrontendController::class, 'datatable'])->name('katalog.datatable');
 Route::get('/katalog/view/{uuid}', [KatalogFrontendController::class, 'show'])->name('katalog.show');
+
+Route::get('/metadata', [App\Http\Controllers\Frontend\MetadataFrontendController::class, 'index'])->name('frontend.metadata.index');
+Route::get('/metadata/datatable', [App\Http\Controllers\Frontend\MetadataFrontendController::class, 'datatable'])->name('frontend.metadata.datatable');
+Route::get('/metadata/view/{uuid}', [App\Http\Controllers\Frontend\MetadataFrontendController::class, 'show'])->name('frontend.metadata.show');
+
+
+// ===============================
+// WMS PROXY (bypass CORS ke GeoServer)
+// ===============================
+Route::get('/wms-proxy', function (\Illuminate\Http\Request $request) {
+    $geoserverUrl = rtrim(config('services.geoserver.url', 'http://localhost:8080/geoserver'), '/');
+    $queryString  = http_build_query($request->except('_token'));
+    $url          = $geoserverUrl . '/wms?' . $queryString;
+
+    $response = \Illuminate\Support\Facades\Http::timeout(15)->get($url);
+
+    return response($response->body(), $response->status())
+        ->header('Content-Type', $response->header('Content-Type') ?? 'image/png')
+        ->header('Access-Control-Allow-Origin', '*');
+})->name('wms.proxy');
+
+// WFS Proxy (bypass CORS untuk OpenLayers preview di admin)
+Route::get('/wfs-proxy', function (\Illuminate\Http\Request $request) {
+    $geoserverUrl = rtrim(config('services.geoserver.url', 'http://localhost:8080/geoserver'), '/');
+    $workspace    = $request->input('workspace', config('services.geoserver.workspace', 'cite'));
+    $queryString  = http_build_query($request->except(['_token', 'workspace']));
+    $url          = $geoserverUrl . '/' . $workspace . '/wfs?' . $queryString;
+
+    $response = \Illuminate\Support\Facades\Http::timeout(30)->get($url);
+
+    return response($response->body(), $response->status())
+        ->header('Content-Type', $response->header('Content-Type') ?? 'application/json')
+        ->header('Access-Control-Allow-Origin', '*');
+})->name('wfs.proxy');
 // ===============================
 // METADATA PUBLIC (NODE JIGN)
 // ===============================
@@ -80,7 +114,7 @@ Route::middleware(['auth',])
                 [MetadataController::class, 'edit']
             )->name('metadata.edit');
 
-            Route::post('data_spasial/{uuid}/metadata',
+            Route::match(['POST','PUT'], 'data_spasial/{uuid}/metadata',
                 [MetadataController::class, 'update']
             )->name('metadata.update');
 
@@ -89,10 +123,16 @@ Route::middleware(['auth',])
                 [MetadataController::class, 'history']
             )->name('metadata.history');
 
+            // AJAX preview untuk modal metadata (auto-fill)
+            Route::get('data_spasial/{uuid}/metadata-preview',
+                [MetadataController::class, 'preview']
+            )->name('metadata.preview');
+
         });
 
         Route::middleware('permission:data_spasial.view')->group(function () {
         Route::get('data_spasial/datatable', [DataSpasialController::class, 'datatable'])->name('data_spasial.datatable');
+        Route::delete('data_spasial/{uuid}', [DataSpasialController::class, 'destroy'])->name('data_spasial.destroy');
         Route::resource('data_spasial', DataSpasialController::class)->except(['create','edit','show','update','destroy']);
         });
 

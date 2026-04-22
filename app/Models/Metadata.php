@@ -17,7 +17,7 @@ class Metadata extends Model
         'uuid', 'data_spasial_id', 'metadata_raw', 'metadata_format',
         'publisher', 'tags', 'spatial_representation', 'coordinate_system',
         'data_quality', 'lineage', 'license', 'access_constraints',
-        'version', 'created_by', 'updated_by'
+        'version', 'status', 'created_by', 'updated_by'
     ];
 
     protected $casts = [

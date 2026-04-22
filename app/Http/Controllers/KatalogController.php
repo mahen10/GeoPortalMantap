@@ -8,6 +8,32 @@ use App\Models\DataSpasial;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Str;
 
+// Helper: buat deskripsi otomatis dari data spasial
+if (!function_exists('buildAutoDescription')) {
+    function buildAutoDescription(DataSpasial $ds): string
+    {
+        $parts = [];
+
+        if ($ds->title)          $parts[] = "Data peta: {$ds->title}.";
+        if ($ds->geom_type)      $parts[] = "Tipe geometri: {$ds->geom_type}.";
+        if ($ds->spatial_format) $parts[] = "Format: " . strtoupper($ds->spatial_format) . ".";
+        if ($ds->srs)            $parts[] = "Sistem koordinat: {$ds->srs}.";
+
+        if (!empty($ds->bbox) && count($ds->bbox) === 4) {
+            $b = $ds->bbox;
+            $parts[] = sprintf(
+                "Batas wilayah (BBOX): MinX=%.5f, MinY=%.5f, MaxX=%.5f, MaxY=%.5f.",
+                $b[0], $b[1], $b[2], $b[3]
+            );
+        }
+
+        if ($ds->layer_name)  $parts[] = "Layer GeoServer: {$ds->layer_name}.";
+        if ($ds->description) $parts[] = $ds->description;
+
+        return implode(' ', $parts) ?: 'Data spasial geoportal.';
+    }
+}
+
 class KatalogController extends Controller
 {
     // Page index
@@ -26,6 +52,29 @@ class KatalogController extends Controller
         return DataTables::of($query)
             ->addIndexColumn()
             ->editColumn('created_at', fn($r) => $r->created_at->format('Y-m-d'))
+            ->editColumn('description', function ($r) {
+                // Jika description tersimpan, tampilkan itu
+                if (!empty($r->description)) {
+                    $d = $r->description;
+                    return strlen($d) > 80 ? substr($d, 0, 80) . '...' : $d;
+                }
+
+                // Fallback: susun dari data spasial
+                $ds = $r->dataSpasial;
+                if (!$ds) return '-';
+
+                $parts = [];
+                if ($ds->geom_type)      $parts[] = "Geometri: {$ds->geom_type}";
+                if ($ds->spatial_format) $parts[] = "Format: " . strtoupper($ds->spatial_format);
+                if ($ds->srs)            $parts[] = "SRS: {$ds->srs}";
+                if (!empty($ds->bbox) && count($ds->bbox) === 4) {
+                    $b = $ds->bbox;
+                    $parts[] = sprintf("BBOX: [%.3f, %.3f, %.3f, %.3f]", $b[0], $b[1], $b[2], $b[3]);
+                }
+
+                $text = implode(' | ', $parts);
+                return $text ?: '-';
+            })
             ->addColumn('status', function($r){
                 if($r->status_publish == 1){
                     return '<span class="badge bg-success">Publish</span>';
@@ -44,8 +93,9 @@ class KatalogController extends Controller
                 </div>
                 ';
             })
-            ->rawColumns(['action', 'status'])
+            ->rawColumns(['action', 'status', 'description'])
             ->make(true);
+
     }
 
     public function store(Request $request)
@@ -65,17 +115,20 @@ class KatalogController extends Controller
             ['uuid' => Str::uuid(), 'created_by' => auth()->id()]
         );
 
+        // Auto-generate deskripsi jika dikosongkan
+        $description = $request->description ?: buildAutoDescription($ds);
+
         KatalogData::create([
-            'uuid' => Str::uuid(),
-            'data_spasial_id' => $ds->id,
-            'metadata_id' => $metadata->id,
-            'title' => $request->title,
-            'publisher' => $request->publisher ?? ($ds->opd ? $ds->opd->name : null),
-            'description' => $request->description,
-            'layer_name' => $ds->layer_name,
-            'workspace' => $ds->workspace,
+            'uuid'           => Str::uuid(),
+            'data_spasial_id'=> $ds->id,
+            'metadata_id'    => $metadata->id,
+            'title'          => $request->title,
+            'publisher'      => ($request->publisher ?: ($ds->opd ? $ds->opd->name : null)),
+            'description'    => $description,
+            'layer_name'     => $ds->layer_name,
+            'workspace'      => $ds->workspace,
             'status_publish' => $request->status_publish,
-            'created_by' => auth()->id()
+            'created_by'     => auth()->id()
         ]);
 
         return response()->json(['message' => 'Katalog berhasil dibuat']);
@@ -99,21 +152,24 @@ class KatalogController extends Controller
             'status_publish'  => 'required|in:0,1'
         ]);
 
-        $ds = DataSpasial::findOrFail($request->data_spasial_id);
+        $ds = DataSpasial::with('opd')->findOrFail($request->data_spasial_id);
 
         $metadata = \App\Models\Metadata::firstOrCreate(
             ['data_spasial_id' => $ds->id],
             ['uuid' => Str::uuid(), 'created_by' => auth()->id()]
         );
 
+        // Auto-generate deskripsi jika dikosongkan
+        $description = $request->description ?: buildAutoDescription($ds);
+
         $katalog->update([
-            'data_spasial_id' => $ds->id,
-            'metadata_id' => $metadata->id,
-            'title' => $request->title,
-            'publisher' => $request->publisher,
-            'description' => $request->description,
-            'layer_name' => $ds->layer_name,
-            'workspace' => $ds->workspace,
+            'data_spasial_id'=> $ds->id,
+            'metadata_id'    => $metadata->id,
+            'title'          => $request->title,
+            'publisher'      => ($request->publisher ?: ($ds->opd ? $ds->opd->name : null)),
+            'description'    => $description,
+            'layer_name'     => $ds->layer_name,
+            'workspace'      => $ds->workspace,
             'status_publish' => $request->status_publish
         ]);
 

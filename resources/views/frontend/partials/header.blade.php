@@ -51,7 +51,7 @@
                                 <!--second level -->   
                                 <ul>
                                     <li><a href="{{ route('katalog.index') }}">Katalog Map</a></li>
-                                    <li><a href="#">Kataglog Metadata</a></li>
+                                    <li><a href="{{ route('frontend.metadata.index') }}">Katalog Metadata</a></li>
                                     <li><a href="#">Katalog Service</a></li>
                                 </ul>
                                 <!--second level end-->                                

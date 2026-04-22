@@ -69,7 +69,20 @@ $(document).ready(function() {
         serverSide: true,
         ajax: "{{ route('katalog.datatable') }}",
         language: {
-            url: '//cdn.datatables.net/plug-ins/1.13.4/i18n/id.json',
+            processing:     "Sedang memproses...",
+            search:         "Cari:",
+            lengthMenu:     "Tampilkan _MENU_ data",
+            info:           "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty:      "Menampilkan 0 sampai 0 dari 0 data",
+            infoFiltered:   "(disaring dari _MAX_ total data)",
+            zeroRecords:    "Tidak ditemukan data yang sesuai",
+            emptyTable:     "Tidak ada data tersedia",
+            paginate: {
+                first:    "Pertama",
+                previous: "Sebelumnya",
+                next:     "Selanjutnya",
+                last:     "Terakhir"
+            }
         },
         columns: [
             {data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center'},

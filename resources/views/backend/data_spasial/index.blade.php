@@ -467,10 +467,11 @@ $(document).ready(function () {
     // ================= PREVIEW =================
     $(document).on('click','.btn-preview',function(){
 
-        let wfsUrl = $(this).data('wfs');
-        let wmsUrl = $(this).data('wms');
+        let wfsProxy  = $(this).data('wfs-proxy');
+        let workspace = $(this).data('workspace');
         let layerName = $(this).data('layer');
-        let type = $(this).data('type');
+        let type      = $(this).data('type');
+        let bboxRaw   = $(this).data('bbox');
 
         $('#mapModal').modal('show');
 
@@ -490,12 +491,16 @@ $(document).ready(function () {
 
                 showLoading();
 
+                // Gunakan proxy lokal agar tidak kena CORS
+                let proxyUrl = wfsProxy
+                    + '?workspace=' + encodeURIComponent(workspace)
+                    + '&service=WFS&version=1.0.0&request=GetFeature'
+                    + '&typeName=' + encodeURIComponent(layerName)
+                    + '&outputFormat=application/json';
+
                 let vectorSource = new ol.source.Vector({
                     format: new ol.format.GeoJSON(),
-                    url: wfsUrl +
-                        '?service=WFS&version=1.0.0&request=GetFeature' +
-                        '&typeName=' + layerName +
-                        '&outputFormat=application/json'
+                    url: proxyUrl
                 });
 
                 vectorLayer = new ol.layer.Vector({
@@ -510,35 +515,55 @@ $(document).ready(function () {
                         let extent = vectorSource.getExtent();
                         if (!ol.extent.isEmpty(extent)) {
                             map.getView().fit(extent, {
-                                padding: [80,80,80,80],
-                                duration: 600,
+                                padding: [60,60,60,60],
+                                duration: 800,
                                 maxZoom: 16
                             });
                         }
                         clearInfo();
                     }
                 });
+
+                // Fallback: jika ada bbox di database, zoom ke sana
+                if (bboxRaw && Array.isArray(bboxRaw) && bboxRaw.length === 4) {
+                    let extent = ol.proj.transformExtent(
+                        [bboxRaw[0], bboxRaw[1], bboxRaw[2], bboxRaw[3]],
+                        'EPSG:4326', 'EPSG:3857'
+                    );
+                    map.getView().fit(extent, { padding: [60,60,60,60], duration: 600, maxZoom: 15 });
+                }
             }
 
             if(type === 'raster') {
 
+                // Gunakan WMS proxy
                 rasterLayer = new ol.layer.Tile({
                     source: new ol.source.TileWMS({
-                        url: wmsUrl,
+                        url: '/wms-proxy',
                         params: {
                             'LAYERS': layerName,
-                            'TILED': true
+                            'TILED': true,
+                            'FORMAT': 'image/png'
                         },
                         serverType: 'geoserver'
                     })
                 });
 
                 map.addLayer(rasterLayer);
-                map.getView().setZoom(8);
+
+                if (bboxRaw && Array.isArray(bboxRaw) && bboxRaw.length === 4) {
+                    let extent = ol.proj.transformExtent(
+                        [bboxRaw[0], bboxRaw[1], bboxRaw[2], bboxRaw[3]],
+                        'EPSG:4326', 'EPSG:3857'
+                    );
+                    map.getView().fit(extent, { padding: [60,60,60,60], duration: 600, maxZoom: 15 });
+                } else {
+                    map.getView().setZoom(8);
+                }
 
                 $('#infoBox').html(`
                     <div class="alert alert-info">
-                        Raster layer (tidak memiliki feature klik).
+                        Raster layer — klik tidak menampilkan atribut.
                     </div>
                 `);
             }
@@ -546,7 +571,38 @@ $(document).ready(function () {
         }, 300);
     });
 
-    // ================= CLICK =================
+    // ================= HAPUS DATA SPASIAL =================
+    $(document).on('click', '.btn-hapus', function(){
+        let uuid  = $(this).data('uuid');
+        let title = $(this).data('title');
+
+        Swal.fire({
+            title: 'Hapus Data Spasial?',
+            html: `Data <b>${title}</b> akan dihapus permanen beserta layer di GeoServer.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonText: 'Batal',
+            confirmButtonText: 'Ya, Hapus!'
+        }).then(result => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '/backend/data_spasial/' + uuid,
+                    method: 'DELETE',
+                    data: { _token: '{{ csrf_token() }}' },
+                    success: function(res) {
+                        Swal.fire({ icon: 'success', title: 'Dihapus!', text: res.message, timer: 1500, showConfirmButton: false });
+                        $('#dataSpasialTable').DataTable().ajax.reload(null, false);
+                    },
+                    error: function(xhr) {
+                        Swal.fire({ icon: 'error', title: 'Gagal', text: xhr.responseJSON?.message || 'Gagal menghapus data.' });
+                    }
+                });
+            }
+        });
+    });
+
+    // ================= CLICK FEATURE =================
     map.on('singleclick', function(evt){
 
         if (!vectorLayer) return;
@@ -566,9 +622,10 @@ $(document).ready(function () {
             let props = feature.getProperties();
             delete props.geometry;
 
-            let html = "<h6>Metadata:</h6><table class='table table-sm'>";
+            let html = "<h6 style='color:#0066ff;'>📍 Informasi Fitur:</h6><table class='table table-sm table-bordered'>";
             for (let key in props) {
-                html += `<tr><td><b>${key}</b></td><td>${props[key]}</td></tr>`;
+                if (key === 'wkb_geometry') continue;
+                html += `<tr><td><b>${key}</b></td><td>${props[key] ?? '-'}</td></tr>`;
             }
             html += "</table>";
 
@@ -599,7 +656,7 @@ $(document).ready(function () {
         }
     });
 
-    // ================= RESET =================
+    // ================= RESET SAAT MODAL TUTUP =================
     $('#mapModal').on('hidden.bs.modal', function () {
 
         clearInfo();

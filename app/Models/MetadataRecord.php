@@ -19,10 +19,12 @@ class MetadataRecord extends Model
         'metadata_standard_version',
         'version_number',
         'is_current',
+        'completeness',
     ];
 
     protected $casts = [
-        'is_current' => 'boolean',
+        'is_current'   => 'boolean',
+        'completeness' => 'integer',
     ];
 
     public function dataSpasial()
@@ -30,23 +32,24 @@ class MetadataRecord extends Model
         return $this->belongsTo(DataSpasial::class);
     }
 
+    // Foreign key eksplisit: metadata_record_id
     public function identification()
     {
-        return $this->hasOne(MetadataIdentification::class);
+        return $this->hasOne(MetadataIdentification::class, 'metadata_record_id');
     }
 
     public function contacts()
     {
-        return $this->hasMany(MetadataContact::class);
+        return $this->hasMany(MetadataContact::class, 'metadata_record_id');
     }
 
     public function quality()
     {
-        return $this->hasOne(MetadataQuality::class);
+        return $this->hasOne(MetadataQuality::class, 'metadata_record_id');
     }
 
     public function distribution()
     {
-        return $this->hasOne(MetadataDistribution::class);
+        return $this->hasOne(MetadataDistribution::class, 'metadata_record_id');
     }
 }
