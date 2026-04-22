@@ -18,6 +18,7 @@ use App\Http\Controllers\OgcController;
 use App\Http\Controllers\KatalogController;
 use App\Http\Controllers\MonitoringController;
 use App\Http\Controllers\Frontend\JdihFrontendController;
+use App\Http\Controllers\Frontend\KatalogFrontendController;
 
 // =====================================
 // AUTH
@@ -44,6 +45,10 @@ Route::get('/berita', [BeritaFrontendController::class, 'index'])->name('berita.
 Route::get('/berita/{slug}', [BeritaFrontendController::class, 'show'])->name('berita.show');
 
 Route::get('/jdih', [JdihFrontendController::class, 'index'])->name('jdih.index');
+
+Route::get('/katalog', [KatalogFrontendController::class, 'index'])->name('katalog.index');
+Route::get('/katalog/datatable', [KatalogFrontendController::class, 'datatable'])->name('katalog.datatable');
+Route::get('/katalog/view/{uuid}', [KatalogFrontendController::class, 'show'])->name('katalog.show');
 // ===============================
 // METADATA PUBLIC (NODE JIGN)
 // ===============================
@@ -211,6 +216,7 @@ Route::middleware(['auth',])
         });
 
         Route::middleware('permission:katalog.view')->group(function () {
+            Route::get('katalog/datatable', [KatalogController::class, 'datatable'])->name('katalog.datatable');
             Route::resource('katalog', KatalogController::class);
         });
 
@@ -232,3 +238,4 @@ Route::middleware(['auth',])
         });
 
     });
+

@@ -36,23 +36,23 @@
                                 <a href="#">Visualisasi Peta<i class="fa fa-caret-down"></i></a>
                                 <!--second level -->   
                                 <ul>
-                                    <li><a href="agent-list.html">Insight</a></li>
-                                    <li><a href="agency-list.html">Tematik/Geostories/Kategori</a></li>
-                                    <li><a href="agent-single.html">Geostatistik</a></li>
-                                    <li><a href="agency-single.html">Infografis</a></li>
+                                    <li><a href="#">Insight</a></li>
+                                    <li><a href="#">Tematik/Geostories/Kategori</a></li>
+                                    <li><a href="#">Geostatistik</a></li>
+                                    <li><a href="#">Infografis</a></li>
                                 </ul>
                                 <!--second level end-->
                             </li>
                             <li>
-                                <a href="blog.html">Mapset</a>
+                                <a href="#">Mapset</a>
                             </li>
                             <li>
                                 <a href="#">Katalog <i class="fa fa-caret-down"></i></a>
                                 <!--second level -->   
                                 <ul>
-                                    <li><a href="about.html">Katalog Map</a></li>
-                                    <li><a href="contacts.html">Kataglog Metadata</a></li>
-                                    <li><a href="help.html">Katalog Service</a></li>
+                                    <li><a href="{{ route('katalog.index') }}">Katalog Map</a></li>
+                                    <li><a href="#">Kataglog Metadata</a></li>
+                                    <li><a href="#">Katalog Service</a></li>
                                 </ul>
                                 <!--second level end-->                                
                             </li>
@@ -62,17 +62,17 @@
                                 <!--second level -->   
                                 <ul>
                                     <li><a href="{{ route('jdih.index') }}">JDIH</a></li>
-                                    <li><a href="{{ route('berita.index') }}">Berita & Galeri Foto</a></li>                                    <li><a href="help.html">Permintaan Data</a></li>
-                                    <li><a href="about.html">Pengaduan Error</a></li>
-                                    <li><a href="contacts.html">Integrasi</a></li>
-                                    <li><a href="help.html">Download Data</a></li>
-                                    <li><a href="about.html">Cetak Data</a></li>
-                                    <li><a href="contacts.html">Panduan Pengguna</a></li>
+                                    <li><a href="{{ route('berita.index') }}">Berita & Galeri Foto</a></li>                                    <li><a href="#">Permintaan Data</a></li>
+                                    <li><a href="#">Pengaduan Error</a></li>
+                                    <li><a href="#">Integrasi</a></li>
+                                    <li><a href="#">Download Data</a></li>
+                                    <li><a href="#">Cetak Data</a></li>
+                                    <li><a href="#">Panduan Pengguna</a></li>
                                 </ul>
                                 <!--second level end-->                                
                             </li>
 							 <li>
-                                <a href="blog.html">Kontak</a>
+                                <a href="#">Kontak</a>
                             </li>
                         </ul>
                     </nav>

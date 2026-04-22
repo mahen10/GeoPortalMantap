@@ -133,7 +133,7 @@ class DataSpasialController extends Controller
                 return $this->handleRasterFile($file);
             }
 
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
 
             return response()->json([
                 'status' => 'error',
@@ -162,13 +162,17 @@ class DataSpasialController extends Controller
             $zip->extractTo($extractPath);
             $zip->close();
         } else {
-            return back()->with('error', 'Zip tidak bisa dibuka');
+            return response()->json(['status' => 'error', 'message' => 'File ZIP tidak bisa dibuka'], 422);
         }
 
-        $shpFiles = glob($extractPath . '/*.shp');
+        $shpFiles = glob($extractPath . '/*.[sS][hH][pP]');
         if (!$shpFiles) {
-            return back()->with('error', 'File SHP tidak ditemukan');
+            $shpFiles = glob($extractPath . '/*/*.[sS][hH][pP]');
+            if (!$shpFiles) {
+                return response()->json(['status' => 'error', 'message' => 'File .shp tidak ditemukan di dalam ZIP.'], 422);
+            }
         }
+        $shpPath = $shpFiles[0];
 
         $tableName = 'zlayer_' . Str::lower(Str::random(16));
 
@@ -184,7 +188,7 @@ class DataSpasialController extends Controller
             'ogr2ogr',
             '-f', 'PostgreSQL',
             $pgUrl,
-            $extractPath,
+            $shpPath,
             '-nln', $tableName,
             '-nlt', 'PROMOTE_TO_MULTI',
             '-lco', 'SPATIAL_INDEX=GIST',

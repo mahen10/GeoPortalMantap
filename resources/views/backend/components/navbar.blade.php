@@ -32,8 +32,15 @@
 
         <div class="d-flex">
 
-            
-                <!-- User -->
+            <!-- Link ke Frontend Katalog -->
+            <div class="dropdown d-none d-sm-inline-block">
+                <a href="{{ route('katalog.index') }}" target="_blank" class="btn header-item waves-effect" style="display: flex; align-items: center;">
+                    <i class="mdi mdi-web font-size-22"></i>
+                    <span class="ms-2">Lihat Katalog Pengguna</span>
+                </a>
+            </div>
+
+            <!-- User -->
             <div class="dropdown d-inline-block">
                 <button type="button" class="btn header-item waves-effect" id="page-header-user-dropdown"
                     data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
